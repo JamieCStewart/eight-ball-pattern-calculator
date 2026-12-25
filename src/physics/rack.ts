@@ -46,6 +46,24 @@ export const breakPosition = (config: PhysicsConfig, cue: Vec2, random: Random):
   ...rack(config, random),
 ];
 
+/** How far from the side cushions a random break is taken, m. */
+const BREAK_MARGIN = 0.2;
+/** Most by which a random break is off the centre of the apex ball, as a cut. */
+const BREAK_ERROR = 0.15;
+
+/** A break from a random spot on the break line, aimed roughly at the apex ball. */
+export function randomBreak(
+  config: PhysicsConfig,
+  random: Random,
+): { readonly balls: Ball[]; readonly direction: number } {
+  const { breakLineX, width } = config.table;
+  const spot = { x: breakLineX, y: between(random, BREAK_MARGIN, width - BREAK_MARGIN) };
+  const balls = breakPosition(config, spot, random);
+  const [cue, apex] = balls;
+  if (!cue || !apex) throw new Error('A break has sixteen balls');
+  return { balls, direction: aimAt(cue, apex, between(random, -BREAK_ERROR, BREAK_ERROR)) };
+}
+
 /** The cue ball and the first `count` object balls of a rack, scattered anywhere they fit. */
 export function scatter(config: PhysicsConfig, count: number, random: Random): Ball[] {
   const { table } = config;

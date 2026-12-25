@@ -141,10 +141,10 @@ function scatter(random: () => number): { balls: Ball[]; shot: Shot } {
   return { balls, shot };
 }
 
-test('PHY-19: 200 random shots with balls all over the table stay legal', () => {
+test('PHY-19: 300 random shots with balls all over the table stay legal', () => {
   const random = seeded(15);
   let [potted, bounced] = [0, 0];
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 300; i++) {
     const { balls, shot } = scatter(random);
     const result = simulate(DEFAULT_PHYSICS, balls, shot);
     expect(violations(DEFAULT_PHYSICS, result)).toEqual([]);

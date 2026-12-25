@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ballAtRest, CUE_BALL, slip, speed, type Ball } from '../physics/ball';
 import { DEFAULT_PHYSICS, type PhysicsConfig } from '../physics/config';
 import { isMiscue } from '../physics/cueStrike';
-import { aimAt, colourOf, rack, scatter } from '../physics/rack';
+import { aimAt, colourOf, rack, randomBreak, scatter } from '../physics/rack';
 import { seeded } from '../physics/random';
 import {
   overlaps,
@@ -33,7 +33,7 @@ const LAYOUTS: [Layout, string][] = [
 
 /** Shot settings in the units shown on screen. */
 const INITIAL = {
-  power: 25,
+  power: 21,
   direction: 0,
   side: 0,
   follow: 0,
@@ -42,16 +42,16 @@ const INITIAL = {
   layout: 'one' as Layout,
   objectX: 900,
   objectY: (table.width / 2) * 1000,
-  /** Picks the tiny gaps of a rack, or where scattered balls lie. */
+  /** Picks a random break, or where scattered balls lie. The same number repeats it. */
   seed: 1,
   equalBalls: false,
 };
 type Settings = typeof INITIAL;
 
 const PRESETS: [string, Partial<Settings>][] = [
-  ['Soft', { power: 7 }],
-  ['Medium', { power: 25 }],
-  ['Hard', { power: 60 }],
+  ['Soft', { power: 6 }],
+  ['Medium', { power: 21 }],
+  ['Hard', { power: 51 }],
   ['Centre ball', { side: 0, follow: 0 }],
   ['Topspin', { side: 0, follow: 45 }],
   ['Screw', { side: 0, follow: -45 }],
@@ -61,7 +61,7 @@ const PRESETS: [string, Partial<Settings>][] = [
 
 /** The cue ball 0.3 m from the object ball, hitting it full in the face. */
 const STRAIGHT = {
-  power: 30,
+  power: 26,
   direction: 0,
   side: 0,
   startX: 600,
@@ -71,7 +71,7 @@ const STRAIGHT = {
   objectY: INITIAL.objectY,
 };
 const CUSHION = {
-  power: 25,
+  power: 21,
   side: 0,
   follow: 0,
   startX: 400,
@@ -90,8 +90,8 @@ const JAW = {
 const CUSHION_SETUPS: [string, Partial<Settings>][] = [
   ['Square on', { ...CUSHION, direction: 90 }],
   ['At an angle', { ...CUSHION, direction: 70 }],
-  ['Jaw, hard', { ...JAW, power: 60 }],
-  ['Jaw, soft', { ...JAW, power: 8 }],
+  ['Jaw, hard', { ...JAW, power: 51 }],
+  ['Jaw, soft', { ...JAW, power: 7 }],
 ];
 const SETUPS: [string, Partial<Settings>][] = [
   // Just enough backspin to have worn off on arrival.
@@ -104,22 +104,25 @@ const SETUPS: [string, Partial<Settings>][] = [
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-const BREAK = {
-  layout: 'rack' as const,
-  power: 100,
-  direction: 0,
-  side: 0,
-  follow: 0,
-  // Just behind the break line.
-  startX: Math.floor(table.breakLineX * 10000) / 10,
-  startY: INITIAL.startY,
-};
-/** From the side, and a touch off the centre of the apex ball. */
-const SIDE_BREAK = { ...BREAK, startY: 300, direction: 9.6 };
-const BREAKS: [string, Partial<Settings>][] = [
-  ['Break', BREAK],
-  ['Soft break', { ...BREAK, power: 50 }],
-  ['Side break', SIDE_BREAK],
+/** Random breaks and layouts are numbered from 1 to this. */
+const SEEDS = 9999;
+const newSeed = () => 1 + Math.floor(Math.random() * SEEDS);
+
+/** A break from a random place, with a random slight error of aim. */
+function randomised(seed: number): Partial<Settings> {
+  const { balls, direction } = randomBreak(DEFAULT_PHYSICS, seeded(seed));
+  return {
+    layout: 'rack',
+    seed,
+    // Just behind the break line.
+    startX: Math.floor(table.breakLineX * 10000) / 10,
+    startY: round((balls[0]?.position.y ?? 0) * 1000),
+    direction: round(direction * DEGREES),
+  };
+}
+const BREAKS: [string, number][] = [
+  ['Break', 100],
+  ['Soft break', 43],
 ];
 
 /** Balls all over the table, with the cue ball aimed at one of them. */
@@ -134,6 +137,9 @@ function scattered(seed: number): Partial<Settings> {
     direction: round(aimAt(cueBall, target) * DEGREES),
   };
 }
+
+const fullTable = (layout: Layout, seed: number) =>
+  layout === 'scatter' ? scattered(seed) : randomised(seed);
 
 function objectBalls({ layout, seed, objectX, objectY }: Settings): Ball[] {
   switch (layout) {
@@ -221,7 +227,6 @@ export function PhysicsLab() {
     setSettings((s) => ({ ...s, ...part }));
     seek(0);
   };
-  const nextSeed = seed + 1;
   const [ball, ...others] = lab.result.positionAt(time);
   const full = layout === 'rack' || layout === 'scatter';
   const start = lab.launch.position;
@@ -234,7 +239,6 @@ export function PhysicsLab() {
     ['Speed when the slide ends', `${lab.slideEndSpeed.toFixed(2)} m/s`],
     ['Cue ball travels', `${lab.distance.toFixed(2)} m`],
     ['Time to rest', `${lab.duration.toFixed(1)} s`],
-    ...(full ? [['Layout number', String(seed)] as [string, string]] : []),
     ['Squirt', squirtText(lab.squirt)],
   ];
 
@@ -296,8 +300,7 @@ export function PhysicsLab() {
               <button
                 type="button"
                 onClick={() => {
-                  if (layout === 'scatter') change(scattered(nextSeed));
-                  else change({ seed: nextSeed });
+                  change(fullTable(layout, newSeed()));
                   restart();
                 }}
               >
@@ -332,12 +335,12 @@ export function PhysicsLab() {
             <h2 id="shot-title">Shot</h2>
             <h3>Full table</h3>
             <div className="presets">
-              {BREAKS.map(([name, part]) => (
+              {BREAKS.map(([name, power]) => (
                 <button
                   key={name}
                   type="button"
                   onClick={() => {
-                    change(part);
+                    change({ ...randomised(newSeed()), power, side: 0, follow: 0 });
                   }}
                 >
                   {name}
@@ -346,7 +349,7 @@ export function PhysicsLab() {
               <button
                 type="button"
                 onClick={() => {
-                  change({ ...scattered(seed), power: 40, side: 0, follow: 0 });
+                  change({ ...scattered(newSeed()), power: 34, side: 0, follow: 0 });
                 }}
               >
                 Scattered
@@ -464,7 +467,11 @@ export function PhysicsLab() {
                   value={layout}
                   onChange={(e) => {
                     const chosen = LAYOUTS.find(([id]) => id === e.target.value)?.[0] ?? 'one';
-                    change(chosen === 'scatter' ? scattered(seed) : { layout: chosen });
+                    change(
+                      chosen === 'rack' || chosen === 'scatter'
+                        ? fullTable(chosen, newSeed())
+                        : { layout: chosen },
+                    );
                   }}
                 >
                   {LAYOUTS.map(([id, name]) => (
@@ -482,6 +489,18 @@ export function PhysicsLab() {
                 }}
               />
             </div>
+            {full && (
+              <Field
+                label={layout === 'rack' ? 'Break no.' : 'Layout no.'}
+                unit=""
+                min={1}
+                max={SEEDS}
+                value={seed}
+                onChange={(next) => {
+                  change(fullTable(layout, Math.round(next)));
+                }}
+              />
+            )}
             {layout === 'one' && (
               <>
                 <Field

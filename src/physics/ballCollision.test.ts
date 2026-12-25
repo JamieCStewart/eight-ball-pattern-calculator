@@ -33,15 +33,15 @@ test('PHY-7: unequal balls touch at 2√(R₁R₂), which is less than R₁ + R�
   expect(contactDistance(b, b)).toBe(2 * r2);
 });
 
-test('PHY-19: a dead-straight stun shot rebounds at 6.9% with the default balls', () => {
+test('PHY-19: a dead-straight stun shot rebounds at 8.6% with the default balls', () => {
   const [cue, object] = collide(...meet(cueBall, objectBall, 0, 2), ballBall);
-  expect(cue.velocity.x / 2).toBeCloseTo(-0.069, 3);
-  expect(object.velocity.x / 2).toBeCloseTo((1.95 * 0.0984) / (0.0984 + 0.1195), 12);
+  expect(cue.velocity.x / 2).toBeCloseTo(-0.086, 3);
+  expect(object.velocity.x / 2).toBeCloseTo((1.98 * 0.0984) / (0.0984 + 0.1195), 12);
 });
 
-test('PHY-19: a dead-straight stun shot with equal balls creeps forward at 2.5%', () => {
+test('PHY-19: a dead-straight stun shot with equal balls creeps forward at 1%', () => {
   const [cue] = collide(...meet(objectBall, objectBall, 0, 2), ballBall);
-  expect(cue.velocity.x / 2).toBeCloseTo(0.025, 12);
+  expect(cue.velocity.x / 2).toBeCloseTo(0.01, 12);
 });
 
 test.each([10, 30, 45, 60, 80])(

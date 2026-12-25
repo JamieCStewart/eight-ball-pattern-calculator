@@ -2,7 +2,7 @@
 import type { Ball } from '../src/physics/ball';
 import { DEFAULT_PHYSICS as config } from '../src/physics/config';
 import type { Shot } from '../src/physics/cueStrike';
-import { aimAt, breakPosition, scatter } from '../src/physics/rack';
+import { aimAt, randomBreak, scatter } from '../src/physics/rack';
 import { between, seeded, type Random } from '../src/physics/random';
 import { simulate } from '../src/physics/simulate';
 
@@ -40,18 +40,13 @@ export const SETS: Record<string, (seed: number) => Setup> = {
     return aimed(random, 1 + Math.floor(random() * 4));
   },
   'Full table: 15 object balls, 0.5–2.5 m/s': (seed) => aimed(seeded(seed), 15),
-  'Full table, full power (6 m/s)': (seed) => {
+  'Full table, full power': (seed) => {
     const { balls, shot } = aimed(seeded(seed), 15);
     return { balls, shot: { ...shot, power: config.cue.maxSpeed } };
   },
-  'Break (6 m/s)': (seed) => {
-    const random = seeded(seed);
-    const at = { x: config.table.breakLineX, y: between(random, 0.3, 0.6) };
-    const balls = breakPosition(config, at, random);
-    const [cue, apex] = balls;
-    if (!cue || !apex) throw new Error('There are always two balls');
-    const shot = { direction: aimAt(cue, apex), power: config.cue.maxSpeed, side: 0, follow: 0 };
-    return { balls, shot };
+  'Break, full power': (seed) => {
+    const { balls, direction } = randomBreak(config, seeded(seed));
+    return { balls, shot: { direction, power: config.cue.maxSpeed, side: 0, follow: 0 } };
   },
 };
 

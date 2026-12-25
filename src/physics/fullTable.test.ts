@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { CUE_BALL } from './ball';
 import { DEFAULT_PHYSICS } from './config';
-import { aimAt, breakPosition, colourOf, scatter } from './rack';
+import { colourOf, randomBreak, scatter } from './rack';
 import { simulate, type ShotResult } from './simulate';
 import { between, seeded, violations } from './testing';
 
-const { table, cue } = DEFAULT_PHYSICS;
+const { cue } = DEFAULT_PHYSICS;
 
 /** Any strike, aimed anywhere, with all sixteen balls on the table. */
 function anyShot(seed: number): ShotResult {
@@ -21,14 +21,8 @@ function anyShot(seed: number): ShotResult {
   });
 }
 
-/** A break at the apex ball from somewhere on the break line. */
 function breakShot(seed: number, power: number = cue.maxSpeed): ShotResult {
-  const random = seeded(seed);
-  const at = { x: table.breakLineX, y: between(random, 0.3, 0.6) };
-  const balls = breakPosition(DEFAULT_PHYSICS, at, random);
-  const [white, apex] = balls;
-  if (!white || !apex) throw new Error('A break has sixteen balls');
-  const direction = aimAt(white, apex, between(random, -0.1, 0.1));
+  const { balls, direction } = randomBreak(DEFAULT_PHYSICS, seeded(seed));
   return simulate(DEFAULT_PHYSICS, balls, { direction, power, side: 0, follow: 0 });
 }
 
@@ -51,7 +45,7 @@ test('PHY-19: 1,000 random full-table shots finish with no overlap, escape or en
 
 test('PHY-19: 100 breaks, soft to hard, finish with no overlap, escape or energy gain', () => {
   for (let seed = 0; seed < 100; seed++) {
-    const result = breakShot(seed, 1 + (seed % 6));
+    const result = breakShot(seed, 1 + (seed % 7));
     const wrong = violations(DEFAULT_PHYSICS, result);
     if (wrong.length > 0) throw new Error(`Break ${seed}: ${wrong.join('; ')}`);
   }
@@ -64,7 +58,7 @@ test('PHY-17: a break is bit-identical when repeated', () => {
 });
 
 describe('PHY-5: full-power breaks are plausible', () => {
-  const COUNT = 200;
+  const COUNT = 800;
   const breaks = Array.from({ length: COUNT }, (_, seed) => breakShot(seed));
   const average = (value: (result: ShotResult) => number) =>
     breaks.reduce((sum, b) => sum + value(b), 0) / COUNT;
@@ -80,10 +74,10 @@ describe('PHY-5: full-power breaks are plausible', () => {
     expect(reached).toBeLessThan(13);
   });
 
-  test('a ball drops on some breaks but not on most', () => {
+  test('about half of them pot a ball, as the owner judges right', () => {
     const scoring = average((b) => Number(potted(b).some((id) => colourOf(id))));
-    expect(scoring).toBeGreaterThan(0.1);
-    expect(scoring).toBeLessThan(0.6);
+    // Counting 800 breaks is good to about 0.035 (two standard errors).
+    expect(Math.abs(scoring - 0.5)).toBeLessThan(0.05);
   });
 
   test('everything is at rest within 4 to 20 seconds', () => {

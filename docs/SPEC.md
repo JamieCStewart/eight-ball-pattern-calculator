@@ -85,16 +85,16 @@ Reference table: **Rasson Apollo II, 7 ft**.
 | Cloth sliding friction μs | 0.20 | 0.15–0.4 (Dr Dave) |
 | Cloth rolling resistance μr | 0.010 | 0.005–0.015 (Dr Dave) |
 | Side-spin decay | 10.9 rad/s² | 5–15 rad/s² (Dr Dave) |
-| Ball–ball restitution | 0.95 | 0.92–0.98 (Dr Dave) |
+| Ball–ball restitution | 0.98 | 0.92–0.98 (Dr Dave). Tuned in Stage 4, was 0.95 |
 | Ball–ball friction | 0.00995 + 0.108·e^(−1.088·s), s = surface slip speed in m/s | Alciatore TP A-14, via pooltool |
 | Cushion restitution / friction | 0.98 / 0.14 | Mathavan et al. 2010; snooker, valid to about 2.5 m/s normal speed ⚠ |
 | Miscue limit | tip offset 0.5 R | Usual rule of thumb ⚠ |
 | Miscue speed retained | 0.35 | Invented ⚠, see PHY-12 |
 | Cue mass | 0.51 kg (18 oz) | Typical English cue ⚠ |
 | Tip-end mass mₑ | 5.67 g | pooltool's default for a pool cue ⚠; a slim English cue is probably lighter, so squirts less |
-| Full-power cue speed | 6 m/s | Gives a ball speed of about 10 m/s, a hard break ⚠ |
+| Full-power cue speed | 7 m/s | Gives a ball speed of about 11.7 m/s, a very hard break ⚠. Tuned in Stage 4, was 6 |
 
-Most published values are for American pool or snooker equipment. They are starting points. Stage 4 kept them all: breaks and shots look plausible, and we have no measurements of a real table to tune against. If the owner finds the table too fast, slow or lively, change them here and in the config together.
+Most published values are for American pool or snooker equipment. They are starting points. Stage 4 tuned the two marked above so that about half of full-power breaks pot a ball, which is the owner's judgement of a real table; it was 27% before. Such a break is played from a random spot on the break line, aimed slightly off the centre of the apex ball at random.
 
 ### 3.4 Motion
 
@@ -131,7 +131,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 |---|---|
 | Stun shot becoming a roll | Final speed 5/7 of initial; slide lasts 2v/(7μs·g) |
 | Rolling distance | v²/(2μr·g) |
-| Dead-straight stun, default balls | Cue ball rebounds at 6.9% of its speed. With equal balls it instead creeps **forward** at 2.5% |
+| Dead-straight stun, default balls | Cue ball rebounds at 8.6% of its speed. With equal balls it instead creeps **forward** at 1% |
 | Frictionless elastic equal balls, cut stun shot | Balls separate at 90°. It must **not** be 90° with the real, unequal balls |
 | Half-ball hit, cue ball rolling | Cue ball turns 30–35° with equal balls (the usual rule of thumb), but about 38–40° with our lighter cue ball |
 | Conservation | Momentum conserved in ball–ball impacts; energy never increases |
