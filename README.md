@@ -15,5 +15,6 @@ Needs Node 22.12 or later.
 npm install
 npm run dev      # open the printed address
 npm run check    # types, lint and all tests
+npm run bench    # simulation speed
 npm run build    # static site in dist/
 ```

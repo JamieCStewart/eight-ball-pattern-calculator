@@ -14,6 +14,7 @@
     "types": "tsc -p tsconfig.engine.json && tsc -p tsconfig.json",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
+    "bench": "node tools/benchmark.mjs",
     "check": "npm run types && npm run lint && npm run test"
   },
   "dependencies": {

@@ -89,6 +89,8 @@ export interface PhysicsConfig {
   readonly cushion: CushionConfig;
   readonly cue: CueConfig;
   readonly gravity: number;
+  /** Average gap between neighbouring balls in a rack. No real rack is perfectly tight. */
+  readonly rackGap: number;
   /** Leave out cushions and pockets, so balls roll on for ever. For tests and comparisons. */
   readonly endless?: boolean;
 }
@@ -108,4 +110,5 @@ export const DEFAULT_PHYSICS: PhysicsConfig = {
     maxSpeed: 6,
   },
   gravity: 9.81,
+  rackGap: 0.0001,
 };

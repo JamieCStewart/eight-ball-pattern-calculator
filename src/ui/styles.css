@@ -174,8 +174,18 @@ td {
 .object-path {
   stroke: #ff9b8f;
 }
-.object-ball {
+.object-path.faint {
+  stroke-width: 1px;
+  opacity: 0.45;
+}
+.object-ball.red {
   fill: #c8202f;
+}
+.object-ball.yellow {
+  fill: #f2c230;
+}
+.object-ball.black {
+  fill: #111314;
 }
 .ghost {
   fill: none;

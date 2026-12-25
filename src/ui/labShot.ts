@@ -89,7 +89,10 @@ const angleBetween = (a: number, b: number) =>
 
 function describeContact(result: ShotResult, config: PhysicsConfig): LabContact | undefined {
   const contact = result.events.find((e) => e.type === 'contact');
-  const [cue, object] = result.paths;
+  const cue = result.paths[0];
+  // The first contact of a shot is always the cue ball's.
+  const hit = contact?.balls.find((id) => id !== CUE_BALL);
+  const object = result.paths[result.finalBalls.findIndex((b) => b.id === hit)];
   if (!contact || !cue || !object) return undefined;
   const { time } = contact;
   // The states either side of the first impact.
@@ -166,21 +169,33 @@ function describeCushion(result: ShotResult, config: PhysicsConfig): LabCushion 
 }
 
 /** True if the object ball would be placed on top of the cue ball. */
-export const overlaps = (config: PhysicsConfig, start: Vec2, object: Vec2): boolean =>
-  gapBetween(
-    ballAtRest(CUE_BALL, config.cueBall, start),
-    ballAtRest('object', config.objectBall, object),
-  ) < 0;
+export const overlaps = (config: PhysicsConfig, start: Vec2, object: Ball): boolean =>
+  gapBetween(ballAtRest(CUE_BALL, config.cueBall, start), object) < 0;
+
+/** What became of the object balls. */
+export interface LabTally {
+  /** In the order they dropped. */
+  readonly potted: readonly string[];
+  /** How many met a cushion or jaw. */
+  readonly reachedCushion: number;
+}
+
+export function tally({ events }: ShotResult): LabTally {
+  const potted = events.flatMap((e) => (e.type === 'pot' && e.ball !== CUE_BALL ? [e.ball] : []));
+  const bounced = events.flatMap((e) =>
+    e.type === 'cushion' && e.ball !== CUE_BALL ? [e.ball] : [],
+  );
+  return { potted, reachedCushion: new Set(bounced).size };
+}
 
 export function playLabShot(
   config: PhysicsConfig,
   start: Vec2,
   shot: Shot,
-  object?: Vec2,
+  objects: readonly Ball[] = [],
 ): LabShot {
   const cue = ballAtRest(CUE_BALL, config.cueBall, start);
-  const balls = object ? [cue, ballAtRest('object', config.objectBall, object)] : [cue];
-  const result = simulate(config, balls, shot);
+  const result = simulate(config, [cue, ...objects], shot);
   const launch = strike(cue, shot, config.cue);
   const path = result.paths[0];
   const final = result.finalBalls[0];
