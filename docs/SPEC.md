@@ -24,8 +24,8 @@ TypeScript (strict) throughout, one package, Vite + React for the UI, Vitest for
 | `src/ai` | Execution noise, candidate shots, evaluation | `physics`, `rules` |
 | `src/ui` | React app, rendering, input | all |
 
-- **ARC-1** The app is a **static web page**: `npm run build` produces plain files that any static host can serve. No server, database, API keys or network calls at run time; everything, AI included, runs in the browser.
-- **ARC-2** It works from a sub-path (such as `/eight-ball-pattern-calculator/` on GitHub Pages) and needs no special HTTP headers. That rules out `SharedArrayBuffer`; workers communicate by messages.
+- **ARC-1** The app is a **static web page**: `npm run build` writes plain files to `dist/`, ready for Cloudflare Pages or any similar static host (build command `npm run build`, output directory `dist`). No server, database, API keys or network calls at run time; everything, AI included, runs in the browser.
+- **ARC-2** No host-specific code or configuration. Asset paths are relative, so it works at a domain root or in a sub-folder, and it needs no special HTTP headers or redirect rules. That rules out `SharedArrayBuffer`; workers communicate by messages.
 - **ARC-3** Supports current desktop Chrome, Edge, Firefox and Safari.
 
 `physics`, `rules` and `ai` are pure: no DOM, no React, no clock, no `Math.random()`. Randomness comes from a seeded generator passed as an argument.

@@ -2,7 +2,7 @@
 
 Goal: find the best shot for a player with realistic human error. "Best" is undefined until Stage 8 (SPEC §6.2); don't assume a definition.
 
-Ships as a static web page: no server, no run-time network calls, no `SharedArrayBuffer`.
+Ships as a static web page: no server, no run-time network calls, no `SharedArrayBuffer`. Keep it host-neutral (Cloudflare Pages or similar); don't add deployment or publish it.
 
 - `docs/SPEC.md`: what to build, with requirement IDs. Source of truth; read only the sections your stage cites.
 - `docs/PLAN.md`: staged build and status. Work on one stage at a time, then stop for the owner to verify.

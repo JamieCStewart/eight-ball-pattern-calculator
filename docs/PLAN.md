@@ -21,9 +21,9 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 Stages 1–4 share a **Physics Lab** page: set up balls, enter a shot, watch it, read off the numbers. It is how you check the physics by eye, and it becomes the base for the game UI.
 
 ## Stage 0: Project skeleton
-- **Build:** Vite, React, TypeScript strict, Vitest, linter/formatter, CI, folder boundaries from SPEC §2 enforced by lint. Scripts `dev`, `build`, `test`, `check`. Static build (ARC-1–3) with a GitHub Pages deploy workflow, so later stages can be checked in a browser without installing anything.
-- **Automated:** `npm run check` passes locally and in CI; a deliberately illegal import (UI from physics) fails lint; the built files load correctly from a sub-path on a plain file server.
-- **You verify:** `npm install && npm run dev` opens a page with an empty table drawn to scale. For the public link, you enable Pages once in the repository settings (Source: GitHub Actions); deploys then run from the default branch.
+- **Build:** Vite, React, TypeScript strict, Vitest, linter/formatter, CI, folder boundaries from SPEC §2 enforced by lint. Scripts `dev`, `build`, `test`, `check`. Host-neutral static build (ARC-1–3). No deployment: the owner hosts it when they choose.
+- **Automated:** `npm run check` passes locally and in CI; a deliberately illegal import (UI from physics) fails lint; the built files load correctly on a plain file server, at the root and in a sub-folder.
+- **You verify:** `npm install && npm run dev` opens a page with an empty table drawn to scale.
 
 ## Stage 1: One ball moving correctly
 - **Build:** PHY-1–4, 6, 8–12: config, vectors, cue strike, sliding/rolling/spinning, squirt. Physics Lab v1.
