@@ -10,6 +10,7 @@ python3.13 -m venv .venv
 .venv/bin/pip install panda3d panda3d-gltf panda3d-simplepbr numpy "numba>=0.63" "llvmlite>=0.46" \
   scipy attrs cattrs msgpack msgpack-numpy pyyaml click pillow h5py h11 "rich<15"
 .venv/bin/python tools/pooltool/single_ball.py
+.venv/bin/python tools/pooltool/ball_ball.py
 ```
 
 Regenerate a fixture only when its inputs change, never to make a failing test pass.

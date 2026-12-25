@@ -1,6 +1,6 @@
 /**
  * PHY-6: the single home for physical constants. SI units. Values and sources are in SPEC §3.2–3.3.
- * Ball–ball and cushion coefficients join it when Stages 2 and 3 need them.
+ * Cushion coefficients join it when Stage 3 needs them.
  */
 export interface TableConfig {
   /** Playing surface along x, from the baulk cushion nose to the top cushion nose. */
@@ -41,6 +41,13 @@ export interface ClothConfig {
   readonly sideSpinDecay: number;
 }
 
+export interface BallBallConfig {
+  /** Rebound speed as a fraction of approach speed. */
+  readonly restitution: number;
+  /** Friction falls with surface slip speed s (m/s): floor + extra·e^(−decay·s). */
+  readonly friction: { readonly floor: number; readonly extra: number; readonly decay: number };
+}
+
 export interface CueConfig {
   readonly mass: number;
   /** Effective mass of the tip end, mₑ: it sets how much side spin deflects the ball. */
@@ -58,6 +65,7 @@ export interface PhysicsConfig {
   readonly cueBall: BallSpec;
   readonly objectBall: BallSpec;
   readonly cloth: ClothConfig;
+  readonly ballBall: BallBallConfig;
   readonly cue: CueConfig;
   readonly gravity: number;
 }
@@ -67,6 +75,7 @@ export const DEFAULT_PHYSICS: PhysicsConfig = {
   cueBall: { radius: 0.0238, mass: 0.0984 },
   objectBall: { radius: 0.0254, mass: 0.1195 },
   cloth: { slidingFriction: 0.2, rollingResistance: 0.01, sideSpinDecay: 10.9 },
+  ballBall: { restitution: 0.95, friction: { floor: 0.00995, extra: 0.108, decay: 1.088 } },
   cue: {
     mass: 0.51,
     tipEndMass: 0.00567,

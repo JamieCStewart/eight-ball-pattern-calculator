@@ -51,6 +51,19 @@ h2 {
   font-size: 1rem;
   font-weight: 600;
 }
+h3 {
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+}
 button {
   font: inherit;
   padding: 0.3rem 0.7rem;
@@ -157,6 +170,12 @@ td {
   stroke: #ffd166;
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
+}
+.object-path {
+  stroke: #ff9b8f;
+}
+.object-ball {
+  fill: #c8202f;
 }
 .ghost {
   fill: none;

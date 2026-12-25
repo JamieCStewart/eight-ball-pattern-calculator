@@ -1,4 +1,4 @@
-import { slip, speed, withMotion, type Ball } from './ball';
+import { slip, speed, withMotion, type Ball, type Vec2 } from './ball';
 import type { PhysicsConfig } from './config';
 
 /** The parts of the config that govern a ball moving freely on the cloth. */
@@ -20,6 +20,23 @@ export function timeToTransition(ball: Ball, { cloth, gravity }: MotionConfig): 
   }
 }
 
+/** Acceleration of the ball's centre, constant throughout its present kind of motion. */
+export function acceleration(ball: Ball, { cloth, gravity }: MotionConfig): Vec2 {
+  let along: Vec2;
+  let size: number;
+  if (ball.motion === 'sliding') {
+    along = slip(ball);
+    size = cloth.slidingFriction * gravity;
+  } else if (ball.motion === 'rolling') {
+    along = ball.velocity;
+    size = cloth.rollingResistance * gravity;
+  } else {
+    return { x: 0, y: 0 };
+  }
+  const length = Math.hypot(along.x, along.y);
+  return { x: (-size * along.x) / length, y: (-size * along.y) / length };
+}
+
 /** PHY-10: side spin decays linearly to zero, whatever else the ball is doing. */
 function decayedSide(spinZ: number, t: number, decay: number): number {
   return Math.sign(spinZ) * Math.max(0, Math.abs(spinZ) - decay * t);
@@ -29,17 +46,14 @@ function decayedSide(spinZ: number, t: number, decay: number): number {
  * Move a ball forward by `t` within its present kind of motion, in closed form.
  * `t` must not go beyond `timeToTransition`; reaching it is `transition`'s job.
  */
-export function advance(ball: Ball, t: number, { cloth, gravity }: MotionConfig): Ball {
+export function advance(ball: Ball, t: number, config: MotionConfig): Ball {
+  const { cloth, gravity } = config;
   const { position: p, velocity: v, spin: w, radius: r } = ball;
   const z = decayedSide(w.z, t, cloth.sideSpinDecay);
   switch (ball.motion) {
     case 'sliding': {
       // PHY-8: friction acts against the slip, whose direction stays constant throughout.
-      const u = slip(ball);
-      const slipSpeed = Math.hypot(u.x, u.y);
-      const a = cloth.slidingFriction * gravity;
-      const ax = (-a * u.x) / slipSpeed;
-      const ay = (-a * u.y) / slipSpeed;
+      const { x: ax, y: ay } = acceleration(ball, config);
       return {
         ...ball,
         position: { x: p.x + v.x * t + 0.5 * ax * t * t, y: p.y + v.y * t + 0.5 * ay * t * t },
