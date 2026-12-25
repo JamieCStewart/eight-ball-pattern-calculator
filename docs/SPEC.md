@@ -1,0 +1,271 @@
+# English Eight-Ball: Specification
+
+Status: **draft v1, awaiting owner review.** This is the source of truth for *what* we build. [PLAN.md](PLAN.md) covers the order.
+Requirement IDs (`PHY-3`, `RUL-12`, …) are cited in tests and commits. Items marked ⚠ are assumptions; they are collected in §8.
+
+## 1. Purpose
+
+1. **Simulate** English eight-ball pool accurately enough that shot outcomes, including spin and position, can be trusted.
+2. **Play** it as a two-person, same-browser game.
+3. **Find the best shot for a realistic player**: the one with the best expected result once human error in direction, power and spin is included, not the best shot for a perfect robot.
+
+Goal 3 is the point of the project. It drives two design constraints: the engine must be **fast** (thousands of simulations per decision) and **deterministic** (randomness is added to the shot, never inside the physics).
+
+**Out of scope:** online multiplayer, accounts, 3D graphics, jump and massé shots, sound, mobile-first layout, WPA blackball or World Rules variants.
+
+## 2. Architecture
+
+TypeScript (strict) throughout, one package, Vite + React for the UI, Vitest for tests. One language lets the same engine run in the browser, in Web Workers for the AI, and in Node for tests. If the performance target (PHY-20) can't be met, port `physics/` alone to Rust/WASM behind the same interface.
+
+| Folder | Responsibility | May import |
+|---|---|---|
+| `src/physics` | `simulate(table, balls, shot) → ShotResult` | nothing |
+| `src/rules` | Judges a `ShotResult`, returns the next game state | `physics` types |
+| `src/ai` | Execution noise, candidate shots, evaluation | `physics`, `rules` |
+| `src/ui` | React app, rendering, input | all |
+
+`physics`, `rules` and `ai` are pure: no DOM, no React, no clock, no `Math.random()`. Randomness comes from a seeded generator passed as an argument.
+
+```ts
+interface Shot {            // everything a player controls
+  direction: number;        // cue heading, radians, anticlockwise from +x
+  power: number;            // cue speed at impact, m/s
+  side: number;             // tip offset / R, + = right-hand side
+  follow: number;           // tip offset / R, + = above centre (topspin), - = screw
+}
+interface ShotResult {
+  events: ShotEvent[];      // time-ordered: contacts, cushions, pots, transitions, stop
+  finalBalls: Ball[];
+  positionAt(t: number): Ball[];   // exact, for animation
+}
+```
+
+**Units and axes:** SI units and radians internally; degrees and percentages only in the UI. Origin at a baulk corner, `x` along the length away from baulk, `y` across the width, `z` up.
+
+## 3. Physics
+
+### 3.1 Simplifications
+
+- **PHY-1** Balls stay on the bed. No jumps, no balls leaving the table.
+- **PHY-2** The cue is level, so there is no swerve or massé. Squirt (deflection from side spin) **is** modelled.
+- **PHY-3** Positions and velocities are 2D, but **spin is a full 3D vector**. Follow, screw, stun, side and throw all depend on it.
+- **PHY-4** The cloth is uniform: no nap, slope or wear.
+- **PHY-5** Collisions are instantaneous and pairwise. Clusters such as the break are resolved as a rapid sequence of pairs. This is an approximation; the break is judged on plausibility, not exact accuracy.
+
+### 3.2 Table and balls
+
+| Quantity | Value | Basis |
+|---|---|---|
+| Playing surface | 1828.8 × 914.4 mm (6 × 3 ft, a "7 ft table") | IEPF minimum size |
+| Object ball | 50.8 mm (2 in), 119.5 g | Mass ⚠ scaled from a 170.1 g, 57.15 mm pool ball |
+| Cue ball | 47.6 mm (1⅞ in), 98.4 g | Mass ⚠ as above |
+| Corner / middle pocket opening | 85 mm / 95 mm ⚠ | Retail guides; no official template found |
+| Pocket jaws | Rounded; radius ⚠ set in Stage 3 | English table style |
+| Cushion nose height | 32.3 mm ⚠ | 0.635 × object ball diameter |
+| Break line | 365.8 mm from the baulk cushion (⅕ length) | Rule 2 |
+| Eight-ball spot | On the centre line, 1371.6 mm from the baulk cushion | Rule 2: intersection of the centre-to-corner diagonals |
+
+- **PHY-6** All of these, and the coefficients below, live in one typed config object. No physical constants elsewhere.
+- **PHY-7** The cue ball is smaller and lighter than the object balls, and formulas must not assume equal balls. Seen from above, balls touch at a centre distance of `2√(R₁R₂)`, not `R₁+R₂`.
+
+### 3.3 Coefficients
+
+| Quantity | Default | Published range / source |
+|---|---|---|
+| Cloth sliding friction μs | 0.20 | 0.15–0.4 (Dr Dave) |
+| Cloth rolling resistance μr | 0.010 | 0.005–0.015 (Dr Dave) |
+| Side-spin decay | 10.9 rad/s² | 5–15 rad/s² (Dr Dave) |
+| Ball–ball restitution | 0.95 | 0.92–0.98 (Dr Dave) |
+| Ball–ball friction | 0.00995 + 0.108·e^(−1.088·s), s = surface slip speed in m/s | Alciatore TP A-14, via pooltool |
+| Cushion restitution / friction | 0.98 / 0.14 | Mathavan et al. 2010; snooker, valid to about 2.5 m/s normal speed ⚠ |
+| Miscue limit | tip offset 0.5 R | Usual rule of thumb ⚠ |
+
+Most published values are for American pool or snooker equipment. They are starting points, tuned in Stage 4 against how a real table behaves.
+
+### 3.4 Motion
+
+A ball is *sliding*, *rolling*, *spinning on the spot*, *stationary* or *potted*. With contact-point velocity **u** = (vx − Rωy, vy + Rωx):
+
+- **PHY-8** *Sliding* (**u** ≠ 0): constant deceleration μs·g opposite to **u**, with matching torque. Lasts 2|**u**| / (7μs·g).
+- **PHY-9** *Rolling* (**u** = 0): constant deceleration μr·g along **v**. Lasts |**v**| / (μr·g).
+- **PHY-10** Side spin ωz decays linearly and independently in every state.
+
+Every state has an exact closed-form trajectory, so the paths of follow and screw shots curve correctly without time-stepping error.
+
+### 3.5 Interactions
+
+- **PHY-11 Cue strike.** For cue speed V, cue mass M and offsets a (side), b (follow) in metres:
+  ball speed v = 2V / (1 + m/M + (5/2)(a² + b²)/R²); topspin (5/2)·v·b/R²; side spin ωz = (5/2)·v·a/R².
+  Squirt turns the ball away from the side applied: tan α = (5/2)·s·√(1−s²) / (1 + m/mₑ + (5/2)(1−s²)), with s = a/R and mₑ the effective tip-end mass.
+- **PHY-12 Miscue.** A tip offset beyond the limit gives a weak, misdirected strike. The UI cannot select one, but execution noise can produce one.
+- **PHY-13 Ball–ball.** Inelastic normal impulse plus Coulomb friction, handling both slip and no-slip, for unequal balls. Must reproduce cut-induced and spin-induced throw.
+- **PHY-14 Ball–cushion.** The Mathavan 2010 impulse model, with contact above ball centre and friction at both cushion and cloth. Side spin must change the rebound angle. If it is too slow, precompute a lookup table verified against the full model.
+- **PHY-15 Pockets.** Jaws are arcs that balls bounce off, so balls can rattle out. A ball is potted when its centre crosses the pocket's drop edge.
+
+### 3.6 Algorithm
+
+- **PHY-16** Event-driven: compute the exact time of the next event, advance every ball to it, resolve it, repeat. Ball–ball times are roots of a quartic. No fixed time step, so balls cannot tunnel through each other.
+- **PHY-17** Same inputs give bit-identical results within one JavaScript engine.
+- **PHY-18** The simulation always ends: guard against event storms and fail loudly if the event cap is reached.
+
+### 3.7 Accuracy acceptance
+
+- **PHY-19** Tests must show:
+
+| Check | Expected |
+|---|---|
+| Stun shot becoming a roll | Final speed 5/7 of initial; slide lasts 2v/(7μs·g) |
+| Rolling distance | v²/(2μr·g) |
+| Dead-straight stun, default balls | Cue ball rebounds at 6.9% of its speed. With equal balls it instead creeps **forward** at 2.5% |
+| Frictionless elastic equal balls, cut stun shot | Balls separate at 90°. It must **not** be 90° with the real, unequal balls |
+| Conservation | Momentum conserved in ball–ball impacts; energy never increases |
+| Symmetry | Mirroring a shot mirrors the result |
+| No overlap | No two balls overlap beyond 1 nm at any event |
+| Independent reference | Agreement with [pooltool](https://github.com/ekiefl/pooltool) fixtures (see below) |
+
+  **pooltool** is an open-source Python engine (Apache-2.0) used only to generate fixture files offline; it is never a runtime dependency. Its full simulator requires all balls to have the same size and mass, so whole-shot fixtures use an equal-ball configuration and unequal-ball impacts are checked one collision at a time. Agreement is evidence of a correct implementation, not proof of realism.
+
+- **PHY-20 Speed target:** median ordinary shot ≤ 2 ms on one core in Node. ⚠ Unproven until measured in Stage 4.
+
+## 4. Rules
+
+Source: **International Eightball Pool Rules v2b**, supplied by the owner. Numbers in brackets are its clauses. The text is paraphrased here because this repository is public. The EPA now lists a later version, v2d (December 2025) ⚠.
+
+### 4.1 Frame and break
+
+- **RUL-1** Seven reds, seven yellows, one eight-ball, one cue ball. Clear your group, **then** pot the eight-ball in a separate shot to win [3].
+- **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colour arrangement ⚠: the source's diagram was not included.
+- **RUL-3** The lag [4a–d] is replaced by a random or chosen first breaker. Breaks then alternate.
+- **RUL-4** Break from anywhere in baulk; the cue ball's centre may be on but not beyond the break line [4e].
+- **RUL-5** A legal break scores ≥ 3 points: 1 per object ball potted (eight-ball included), 1 per unpotted object ball that wholly passes the line between the middle pockets [4f]. ⚠ Interpreted as passing at any time in the shot.
+- **RUL-6** Illegal break: re-rack; the opponent chooses to break or hand it back [4g].
+- **RUL-7** The table is always open after the break; balls potted on it do not decide groups [4h, 6a(2)].
+- **RUL-8** Eight-ball potted on a legal break: re-spot it. If it was the only ball potted the turn passes, otherwise the breaker continues [4i].
+- **RUL-9** In-off on a legal break: loss of turn, and the opponent plays from baulk in any direction [4j(1)].
+- **RUL-10** Re-spotting: on the spot, else as near as possible towards the top cushion, else towards the bottom cushion [4i].
+
+### 4.2 Groups
+
+- **RUL-11** While the table is open, every shot carries a called group. The source only requires a call when the target is not obvious [6a(5)]; always calling removes that judgement. The UI pre-selects the group being aimed at.
+- **RUL-12** Open-table outcomes, given no foul [6a]:
+
+| First contact | Potted | Result |
+|---|---|---|
+| Called group | Called group, with or without the other | Group assigned, turn continues |
+| Called group | Only the other group | Loss of turn, table stays open |
+| Called group | Nothing | Turn passes, table stays open |
+| Other group | Anything except the eight-ball | Loss of turn, table stays open |
+
+- **RUL-13** Groups are never decided on a foul [6a(6)].
+
+### 4.3 Legal shots
+
+- **RUL-14** A ball is "on" if it belongs to the player's group; the eight-ball is "on" only once that group was cleared before the shot. On an open table both colours are "on" and the eight-ball is not.
+- **RUL-15** A legal shot first contacts a ball "on" and **then** either pots a ball or makes the cue ball or any object ball contact a cushion [6p].
+- **RUL-16** A ball already touching a cushion does not satisfy RUL-15 by touching that same cushion [6h].
+- **RUL-17** Hitting two balls simultaneously is legal if either is "on" [6q].
+- **RUL-18** Touching balls: play away from **all** of them at ≥ 90°. If one is "on", initial contact counts as made, but the rest of RUL-15 still applies [6o].
+- **RUL-19** Potting at least one of your own balls legally continues the visit, even if opponent's balls drop too [6b, 6c]. Potting only an opponent's ball is loss of turn, not a foul [6d].
+
+### 4.4 Penalties
+
+- **RUL-20 Loss of turn:** the opponent plays from where the cue ball lies [6d].
+- **RUL-21 Standard foul:** the opponent gets **one** visit with the cue ball placed **anywhere** [6e]. Fouls the simulation can detect: in-off, no legal shot, failure to play away from a touching ball, playing from outside baulk when required, and time foul if the shot clock is on.
+- **RUL-22 Loss of frame** [6f]: potting the eight-ball on a foul; or while any of your group remained at the start of the shot, including potting both together. Neither applies on the break. ⚠ Potting it on an open table is also treated as loss of frame.
+- **RUL-23** Potting the eight-ball legally wins, even if an opponent's ball drops on the same shot.
+- **RUL-24 Stalemate:** by mutual agreement; re-rack with the original breaker [6g].
+- **RUL-25 Shot clock:** optional, off by default; 45 s, with one 15 s extension per player per frame [6j].
+
+### 4.5 Not implemented
+
+Physical and conduct fouls that cannot happen on screen: push shots, double hits, jump shots, foot on floor, coaching, equipment, balls off the table, outside interference [parts of 6e, 6f, 6i, 6k, 6l]. "Deliberate" fouls [6f(1), 6f(5)] depend on intent, which software cannot judge; they score as standard fouls. The AI must never choose one on purpose. A player may concede.
+
+- **RUL-26** The judge is one pure function returning the outcome, next state and a plain-English reason citing the clause.
+
+## 5. Web front end
+
+- **UI-1** Top-down table to scale, with coloured balls plus a non-colour cue to tell groups apart.
+- **UI-2** Aim by dragging, with fine adjustment by keyboard and numeric entry.
+- **UI-3** Power slider, and a cue-ball face on which to pick the tip position, bounded by the miscue limit.
+- **UI-4** Aiming guide: line to first contact and ghost ball. Predicting further is a toggle, off by default, since it would play the game for you.
+- **UI-5** Animation replays the exact engine trajectory at real speed, with skip and replay.
+- **UI-6** Always visible: whose turn, groups, balls left, required placement, and the reason for the last ruling.
+- **UI-7** Drag placement for ball in hand, blocking illegal positions.
+- **UI-8** Each seat is human or AI. Human shots are played exactly as entered by default, with an option to apply the same noise as the AI.
+- **UI-9** AI work runs in Web Workers; the UI never freezes.
+- **UI-10** Export and import a position as JSON, for reproducing bugs and analysing shots.
+
+## 6. AI player
+
+A search over simulated shots, not a language model or a trained network, so each choice can be explained and checked.
+
+### 6.1 Execution noise
+
+The player intends one shot and executes a slightly different one:
+
+`executed = intended + noise(intended, skill, rng)`
+
+With power fraction p = power / max power and spin fraction s = tip offset / miscue limit, each error is Gaussian, truncated at 3σ:
+
+| Error | Standard deviation |
+|---|---|
+| Direction | σd · D(p, s) |
+| Power (relative) | σp · D(p, s) |
+| Tip offset, side and follow independently | σt · D(p, s) |
+
+where **D(p, s) = 1 + kp·p² + ks·s²**. Starting values kp = 1.5, ks = 1.0 ⚠: a gentle centre-ball shot has multiplier 1, full power 2.5, full power with maximum spin 3.5.
+
+| Skill ⚠ | σd (degrees) | σp | σt (mm) |
+|---|---|---|---|
+| Expert | 0.125 | 2% | 0.5 |
+| League | 0.25 | 4% | 1.0 |
+| Club | 0.45 | 7% | 1.7 |
+| Beginner | 0.9 | 12% | 3.0 |
+
+The expert direction and tip figures match those used in the computational pool tournaments; the rest are estimates. Stage 7 calibrates them against pot success rates you judge realistic.
+
+- **AI-1** Variance must rise strictly with power and with spin.
+- **AI-2** Noise depends only on the **stroke**. Long pots, thin cuts and tight pockets become harder on their own, because the same angular error is magnified by geometry. Adding extra noise for them would count difficulty twice.
+- **AI-3** Tip error feeds through the physics: accidental side also causes squirt and throw, and big spin risks a miscue.
+- **AI-4** All noise is seeded and reproducible.
+
+### 6.2 Choosing the shot
+
+- **AI-5 Generate** candidates: for each legal ball and pocket, direct pots, plus simple combinations and one-cushion escapes and safeties; each over a grid of power and spin.
+- **AI-6 Screen** with a noiseless simulation, then a few noisy ones.
+- **AI-7 Evaluate** survivors by Monte Carlo: simulate many noisy executions, judge each with the real rules, and average the value of the resulting positions. Spend more samples on the closest contenders, and use the same random draws for all candidates so comparisons are fair.
+- **AI-8 Value** is the estimated probability of winning the frame, always from the shooter's viewpoint: 1 for a win, 0 for a loss, `1 − V(opponent)` when the turn passes. V starts as a hand-written estimate and is checked against AI self-play.
+- **AI-9 Best shot** = highest expected value under noise. Report alongside it the pot %, foul %, uncertainty, and the shot a **perfect** player would choose.
+- **AI-10** If the leading candidates cannot be separated statistically, say so.
+- **AI-11** Also decides ball-in-hand placement, group calls, and whether to break after an illegal break.
+- **AI-12** Default thinking budget 5 s per shot, adjustable. ⚠ Depends on PHY-20.
+- **AI-13** The AI plans with the noise *distribution* but never sees the actual draw used for its shot.
+
+## 7. Quality
+
+- **QA-1** Strict type checking, lint and all tests pass before any stage is called done.
+- **QA-2** Every `RUL` item has at least one test named with its ID. Every `PHY-19` row is an automated test.
+- **QA-3** Statistical tests use fixed seeds and stated tolerances.
+- **QA-4** Never loosen a tolerance or edit a fixture just to pass a test; explain and agree it first.
+
+## 8. Open questions
+
+| # | Question | Default until answered | Needed by |
+|---|---|---|---|
+| Q1 | You supplied rules v2b; the EPA lists v2d (Dec 2025). Which should we follow? | v2b | Stage 5 |
+| Q2 | Colour pattern of the rack? | Fixed pattern from standard English racking, shown to you in Stage 4 | Stage 4 |
+| Q3 | A specific real table to match (make, pocket widths)? | §3.2 values | Stage 3 |
+| Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
+| Q5 | Eight-ball potted on an open table after the break: loss of frame? | Yes | Stage 5 |
+| Q6 | How good is the "natural player"? | Club | Stage 7 |
+
+## 9. Sources
+
+- International Eightball Pool Rules v2b, supplied by the owner. [EPA rules index](https://www.epa.org.uk/rules/) · [v2d](https://www.epa.org.uk/rules/international_2d.php)
+- [Dr Dave: physical properties](https://drdavepoolinfo.com/?p=2349)
+- [Mathavan, Jackson & Parkin 2010: cushion impacts](https://dspace.lboro.ac.uk/2134/15087)
+- [pooltool](https://github.com/ekiefl/pooltool) 1.0.1: equations in §3.4–3.5 were checked against its source
+- [Computational pool noise model](https://yoavshoham.net/_files/ugd/a1a3b1_5964a39d807a4fce8768f64cb69d6b25.pdf)
+- [IEPF byelaws: table sizes](https://www.wepf.org/adm_byelaws.php)
+
+This project's network blocks the Dr Dave, Loughborough, Shoham and IEPF pages, so figures from those four come from search extracts and should be confirmed against the originals.
