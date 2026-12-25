@@ -19,10 +19,10 @@ test('UI-1: pocket openings are drawn at their configured widths', () => {
 });
 
 test('UI-1: the drawing uses one scale for both axes and shows the whole table', () => {
-  const svg = renderToStaticMarkup(<TableView table={APOLLO_II} />);
+  const svg = renderToStaticMarkup(<TableView table={APOLLO_II} label="Table" />);
   const [x, y, width, height] = (/viewBox="([^"]+)"/.exec(svg)?.[1] ?? '').split(' ').map(Number);
-  expect(x).toBe(-RAIL_WIDTH);
-  expect(y).toBe(-RAIL_WIDTH);
+  expect(x).toBeCloseTo(-RAIL_WIDTH, 9);
+  expect(y).toBeCloseTo(-RAIL_WIDTH, 9);
   expect(width).toBeCloseTo(APOLLO_II.length + 2 * RAIL_WIDTH, 9);
   expect(height).toBeCloseTo(APOLLO_II.width + 2 * RAIL_WIDTH, 9);
   expect(svg).not.toContain('preserveAspectRatio');

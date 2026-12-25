@@ -85,6 +85,10 @@ Reference table: **Rasson Apollo II, 7 ft**.
 | Ball–ball friction | 0.00995 + 0.108·e^(−1.088·s), s = surface slip speed in m/s | Alciatore TP A-14, via pooltool |
 | Cushion restitution / friction | 0.98 / 0.14 | Mathavan et al. 2010; snooker, valid to about 2.5 m/s normal speed ⚠ |
 | Miscue limit | tip offset 0.5 R | Usual rule of thumb ⚠ |
+| Miscue speed retained | 0.35 | Invented ⚠, see PHY-12 |
+| Cue mass | 0.51 kg (18 oz) | Typical English cue ⚠ |
+| Tip-end mass mₑ | 5.67 g | pooltool's default for a pool cue ⚠; a slim English cue is probably lighter, so squirts less |
+| Full-power cue speed | 6 m/s | Gives a ball speed of about 10 m/s, a hard break ⚠ |
 
 Most published values are for American pool or snooker equipment. They are starting points, tuned in Stage 4 against how a real table behaves.
 
@@ -102,8 +106,9 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 
 - **PHY-11 Cue strike.** For cue speed V, cue mass M and offsets a (side), b (follow) in metres:
   ball speed v = 2V / (1 + m/M + (5/2)(a² + b²)/R²); topspin (5/2)·v·b/R²; side spin ωz = (5/2)·v·a/R².
+  The cue stays level, so the spin axis stays square to the cue while squirt turns the path; follow or screw with side therefore bends the path slightly.
   Squirt turns the ball away from the side applied: tan α = (5/2)·s·√(1−s²) / (1 + m/mₑ + (5/2)(1−s²)), with s = a/R and mₑ the effective tip-end mass.
-- **PHY-12 Miscue.** A tip offset beyond the limit gives a weak, misdirected strike. The UI cannot select one, but execution noise can produce one.
+- **PHY-12 Miscue.** A tip offset beyond the limit gives a weak, misdirected strike. The UI cannot select one, but execution noise can produce one. ⚠ No standard model exists, so ours is: the tip grips only as far out as the limit, so speed and spin are those of a strike at the limit in the same clock direction, times the retained fraction; and the ball is thrown away from the tip's side by the sideways part of asin(offset/R) − asin(limit). The Physics Lab may select one deliberately.
 - **PHY-13 Ball–ball.** Inelastic normal impulse plus Coulomb friction, handling both slip and no-slip, for unequal balls. Must reproduce cut-induced and spin-induced throw.
 - **PHY-14 Ball–cushion.** The Mathavan 2010 impulse model, with contact above ball centre and friction at both cushion and cloth. Side spin must change the rebound angle. If it is too slow, precompute a lookup table verified against the full model.
 - **PHY-15 Pockets.** Jaws are arcs that balls bounce off, so balls can rattle out. A ball is potted when its centre crosses the pocket's drop edge.

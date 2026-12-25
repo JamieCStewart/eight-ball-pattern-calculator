@@ -1,6 +1,6 @@
 /**
- * PHY-6: the single home for physical constants. SI units.
- * Stage 0 holds only the table geometry needed to draw it; later stages add balls and coefficients.
+ * PHY-6: the single home for physical constants. SI units. Values and sources are in SPEC §3.2–3.3.
+ * Ball–ball and cushion coefficients join it when Stages 2 and 3 need them.
  */
 export interface TableConfig {
   /** Playing surface along x, from the baulk cushion nose to the top cushion nose. */
@@ -25,4 +25,54 @@ export const APOLLO_II: TableConfig = {
   middlePocketOpening: 0.095,
   breakLineX: 0.36576,
   eightBallSpotX: 1.3716,
+};
+
+export interface BallSpec {
+  readonly radius: number;
+  readonly mass: number;
+}
+
+export interface ClothConfig {
+  /** Coefficient of sliding friction, μs. */
+  readonly slidingFriction: number;
+  /** Coefficient of rolling resistance, μr. */
+  readonly rollingResistance: number;
+  /** Deceleration of spin about the vertical axis, rad/s². */
+  readonly sideSpinDecay: number;
+}
+
+export interface CueConfig {
+  readonly mass: number;
+  /** Effective mass of the tip end, mₑ: it sets how much side spin deflects the ball. */
+  readonly tipEndMass: number;
+  /** Largest tip offset that grips the ball, as a fraction of its radius. */
+  readonly miscueLimit: number;
+  /** Fraction of the ball speed and spin that survives a miscue. */
+  readonly miscueRetention: number;
+  /** Cue speed at 100% power, m/s. */
+  readonly maxSpeed: number;
+}
+
+export interface PhysicsConfig {
+  readonly table: TableConfig;
+  readonly cueBall: BallSpec;
+  readonly objectBall: BallSpec;
+  readonly cloth: ClothConfig;
+  readonly cue: CueConfig;
+  readonly gravity: number;
+}
+
+export const DEFAULT_PHYSICS: PhysicsConfig = {
+  table: APOLLO_II,
+  cueBall: { radius: 0.0238, mass: 0.0984 },
+  objectBall: { radius: 0.0254, mass: 0.1195 },
+  cloth: { slidingFriction: 0.2, rollingResistance: 0.01, sideSpinDecay: 10.9 },
+  cue: {
+    mass: 0.51,
+    tipEndMass: 0.00567,
+    miscueLimit: 0.5,
+    miscueRetention: 0.35,
+    maxSpeed: 6,
+  },
+  gravity: 9.81,
 };
