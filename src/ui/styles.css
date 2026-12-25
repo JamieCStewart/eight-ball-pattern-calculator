@@ -1,0 +1,42 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #e8e6e1;
+  background: #1d2022;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+}
+h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.table {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 9rem);
+}
+.rail {
+  fill: #3a2a20;
+}
+.cloth {
+  fill: #2f7d5b;
+}
+.cushion {
+  fill: #24664a;
+}
+.hole {
+  fill: #0c0d0e;
+}
+.marking {
+  stroke: #dfe9e3;
+  stroke-width: 0.003;
+  opacity: 0.7;
+}
+.spot {
+  fill: #dfe9e3;
+}

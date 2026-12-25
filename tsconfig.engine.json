@@ -1,0 +1,7 @@
+{
+  // The pure folders, compiled with no browser or Node types so that any use of them is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/physics", "src/rules", "src/ai"],
+  "exclude": ["**/*.test.ts"]
+}
