@@ -6,7 +6,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 
 | Stage | Delivers | Status |
 |---|---|---|
-| 0 | Project skeleton | Not started |
+| 0 | Project skeleton | Awaiting verification |
 | 1 | One ball moving correctly | Not started |
 | 2 | Ball–ball collisions | Not started |
 | 3 | Cushions and pockets | Not started |
