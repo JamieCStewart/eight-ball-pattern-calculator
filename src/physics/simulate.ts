@@ -1,11 +1,34 @@
-import { CUE_BALL, type Ball, type Motion } from './ball';
+import { timeToDistance, timeToLine } from './approach';
+import { CUE_BALL, potted, type Ball, type Motion, type Vec2 } from './ball';
 import { collide, gapBetween, timeToContact } from './ballCollision';
 import type { PhysicsConfig } from './config';
 import { strike, type Shot } from './cueStrike';
-import { advance, ballAt, timeToTransition, transition, type Segment } from './motion';
+import { bounce } from './cushionCollision';
+import {
+  acceleration,
+  advance,
+  ballAt,
+  timeToTransition,
+  transition,
+  type Segment,
+} from './motion';
+import { isSealed, onTable, reach, tableShape, type PocketId, type TableShape } from './table';
 
 export type ShotEvent =
   | { readonly type: 'contact'; readonly time: number; readonly balls: readonly [string, string] }
+  | {
+      readonly type: 'cushion';
+      readonly time: number;
+      readonly ball: string;
+      /** The straight cushion, or a curved jaw of a pocket. */
+      readonly part: 'nose' | 'jaw';
+    }
+  | {
+      readonly type: 'pot';
+      readonly time: number;
+      readonly ball: string;
+      readonly pocket: PocketId;
+    }
   | {
       readonly type: 'transition';
       readonly time: number;
@@ -15,8 +38,9 @@ export type ShotEvent =
   | { readonly type: 'stop'; readonly time: number };
 
 export interface ShotResult {
-  /** In time order. The last is always `stop`, when every ball is at rest. */
+  /** In time order. The last is always `stop`, when every ball is at rest or potted. */
   readonly events: readonly ShotEvent[];
+  /** Every ball given, including those now potted. */
   readonly finalBalls: readonly Ball[];
   readonly duration: number;
   /** Each ball's movement, in the order the balls were given. */
@@ -28,16 +52,77 @@ export interface ShotResult {
 /** PHY-18: far more events than any real shot needs. */
 export const MAX_EVENTS = 100_000;
 
-/** Balls placed closer than this (m) are an error in the caller, not rounding. */
+/** Balls placed closer than this (m) to each other or a cushion are an error in the caller, not rounding. */
 const OVERLAP_LIMIT = 1e-9;
 
 /** Play a shot: strike the cue ball, then run until every ball is at rest. */
 export function simulate(config: PhysicsConfig, balls: readonly Ball[], shot: Shot): ShotResult {
-  if (!balls.some((b) => b.id === CUE_BALL)) throw new Error('There is no cue ball to strike');
+  if (!balls.some((b) => b.id === CUE_BALL && b.motion !== 'potted'))
+    throw new Error('There is no cue ball to strike');
   return run(
     config,
     balls.map((b) => (b.id === CUE_BALL ? strike(b, shot, config.cue) : b)),
   );
+}
+
+/** Something fixed that a ball can meet. */
+type Edge =
+  | { readonly type: 'nose'; readonly into: Vec2 }
+  | { readonly type: 'jaw'; readonly centre: Vec2 }
+  | { readonly type: 'drop'; readonly pocket: PocketId };
+
+/** PHY-16: the first cushion, jaw or drop edge a ball meets within its present kind of motion. */
+function nextEdge(
+  ball: Ball,
+  horizon: number,
+  shape: TableShape,
+  config: PhysicsConfig,
+): { time: number; edge: Edge | undefined } {
+  let time = horizon;
+  let edge: Edge | undefined;
+  // Neither moves, so neither can meet anything.
+  if (horizon === Infinity || ball.motion === 'spinning') return { time: Infinity, edge };
+  const { position: p, velocity: v } = ball;
+  const a = acceleration(ball, config);
+  const ballReach = reach(ball.radius, config.table.noseHeight);
+  for (const { from, to, normal: n } of shape.noses) {
+    const gap = (p.x - from.x) * n.x + (p.y - from.y) * n.y - ballReach;
+    const t = timeToLine(gap, v.x * n.x + v.y * n.y, a.x * n.x + a.y * n.y, time);
+    if (t >= time) continue;
+    // The nose is only as long as it is. Past its ends, it is the jaws that the ball meets.
+    const x = p.x + (v.x + 0.5 * a.x * t) * t;
+    const y = p.y + (v.y + 0.5 * a.y * t) * t;
+    const [lx, ly] = [to.x - from.x, to.y - from.y];
+    const along = (x - from.x) * lx + (y - from.y) * ly;
+    if (along < 0 || along > lx * lx + ly * ly) continue;
+    time = t;
+    edge = { type: 'nose', into: { x: -n.x, y: -n.y } };
+  }
+  const meets = (centre: Vec2, distance: number) =>
+    timeToDistance(p.x - centre.x, p.y - centre.y, v.x, v.y, a.x, a.y, distance, time);
+  for (const { id, jaws, jawRadius, drop } of shape.pockets) {
+    for (const { centre } of jaws) {
+      const t = meets(centre, jawRadius + ballReach);
+      if (t < time) {
+        time = t;
+        edge = { type: 'jaw', centre };
+      }
+    }
+    const t = meets(drop.centre, drop.radius);
+    if (t < time) {
+      time = t;
+      edge = { type: 'drop', pocket: id };
+    }
+  }
+  return { time: edge ? time : Infinity, edge };
+}
+
+function meetEdge(ball: Ball, edge: Edge, config: PhysicsConfig): Ball {
+  if (edge.type === 'drop') return potted(ball);
+  if (edge.type === 'nose') return bounce(ball, edge.into, config);
+  const [dx, dy] = [edge.centre.x - ball.position.x, edge.centre.y - ball.position.y];
+  const distance = Math.hypot(dx, dy);
+  return bounce(ball, { x: dx / distance, y: dy / distance }, config);
 }
 
 interface Track {
@@ -46,18 +131,33 @@ interface Track {
   since: number;
   /** When its kind of motion ends, if nothing hits it first. */
   until: number;
+  /** When it reaches the cushion or pocket it is heading for, if nothing changes first. */
+  edgeTime: number;
+  edge: Edge | undefined;
   readonly path: Segment[];
 }
 
-function validate(balls: readonly Ball[]): void {
+function validate(
+  balls: readonly Ball[],
+  config: PhysicsConfig,
+  shape: TableShape | undefined,
+): void {
   if (new Set(balls.map((b) => b.id)).size !== balls.length) throw new Error('Ball ids repeat');
   balls.forEach((a, i) => {
     const { position: p, velocity: v, spin: w } = a;
     if (![p.x, p.y, v.x, v.y, w.x, w.y, w.z].every(Number.isFinite)) {
       throw new Error(`Ball ${a.id} has a state that is not a finite number`);
     }
+    if (a.motion === 'potted') return;
+    if (shape && !isSealed(shape, reach(a.radius, config.table.noseHeight))) {
+      throw new Error('The pockets leave a way off the table');
+    }
+    if (shape && !onTable(a, config.table, shape, OVERLAP_LIMIT)) {
+      throw new Error(`Ball ${a.id} is not on the table, clear of the cushions`);
+    }
     for (const b of balls.slice(i + 1)) {
-      if (gapBetween(a, b) < -OVERLAP_LIMIT) throw new Error(`Balls ${a.id} and ${b.id} overlap`);
+      if (b.motion !== 'potted' && gapBetween(a, b) < -OVERLAP_LIMIT)
+        throw new Error(`Balls ${a.id} and ${b.id} overlap`);
     }
   });
 }
@@ -68,12 +168,15 @@ export function run(
   balls: readonly Ball[],
   maxEvents = MAX_EVENTS,
 ): ShotResult {
-  validate(balls);
+  const shape = config.endless ? undefined : tableShape(config.table);
+  validate(balls, config, shape);
   const events: ShotEvent[] = [];
   const tracks = balls.map((ball): Track => ({
     ball,
     since: 0,
     until: timeToTransition(ball, config),
+    edgeTime: Infinity,
+    edge: undefined,
     path: [],
   }));
   const pairs = tracks.flatMap((a, i) =>
@@ -89,11 +192,21 @@ export function run(
     track.since = now;
     track.until = now + timeToTransition(ball, config);
   };
-  /** A predicted contact stands until either ball changes course. */
+  /** A prediction stands until a ball involved changes course. */
   const predict = (changed: (track: Track) => boolean) => {
+    for (const track of tracks) {
+      if (!shape || !changed(track)) continue;
+      const { time, edge } = nextEdge(current(track), track.until - now, shape, config);
+      track.edgeTime = now + time;
+      track.edge = edge;
+    }
     for (const pair of pairs) {
       const { a, b } = pair;
       if (!changed(a) && !changed(b)) continue;
+      if (a.ball.motion === 'potted' || b.ball.motion === 'potted') {
+        pair.time = Infinity;
+        continue;
+      }
       const horizon = Math.min(a.until, b.until) - now;
       pair.time =
         horizon === Infinity
@@ -105,12 +218,19 @@ export function run(
   predict(() => true);
   for (let count = 0; ; count++) {
     let mover: Track | undefined;
+    let edge: Edge | undefined;
     let meeting: (typeof pairs)[number] | undefined;
     let next = Infinity;
     for (const track of tracks) {
       if (track.until < next) {
         next = track.until;
         mover = track;
+        edge = undefined;
+      }
+      if (track.edgeTime < next) {
+        next = track.edgeTime;
+        mover = track;
+        edge = track.edge;
       }
     }
     for (const pair of pairs) {
@@ -135,6 +255,18 @@ export function run(
       change(a, after[0]);
       change(b, after[1]);
       predict((track) => track === a || track === b);
+    } else if (mover && edge) {
+      const track = mover;
+      const before = current(track);
+      const after = meetEdge(before, edge, config);
+      const { id } = after;
+      if (edge.type === 'drop') {
+        events.push({ type: 'pot', time: now, ball: id, pocket: edge.pocket });
+      } else if (after !== before) {
+        events.push({ type: 'cushion', time: now, ball: id, part: edge.type });
+      }
+      change(track, after);
+      predict((t) => t === track);
     } else if (mover) {
       const track = mover;
       const ball = transition(track.ball, config);

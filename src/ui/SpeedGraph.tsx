@@ -38,7 +38,8 @@ export function SpeedGraph({ shot, config, time, onSeek }: SpeedGraphProps) {
   const contactTime = shot.contact?.time;
   const interest = Math.max(3 * shot.slideTime, 0.2, 2.5 * (contactTime ?? 0));
   const startWindow = Math.min(shot.duration, interest);
-  const slidesInto = contactTime !== undefined && contactTime <= shot.slideTime;
+  const hitTime = Math.min(contactTime ?? Infinity, shot.cushion?.time ?? Infinity);
+  const slidesInto = hitTime <= shot.slideTime;
   const end = wholeShot ? shot.duration : startWindow;
 
   // Include both sides of every change of motion, so corners and jumps in the line are sharp.

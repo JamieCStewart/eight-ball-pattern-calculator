@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { slip, speed, type Ball } from '../physics/ball';
+import { CUE_BALL, slip, speed, type Ball } from '../physics/ball';
 import { DEFAULT_PHYSICS, type PhysicsConfig } from '../physics/config';
 import { isMiscue } from '../physics/cueStrike';
-import { overlaps, playLabShot, type LabContact } from './labShot';
+import { overlaps, playLabShot, type LabContact, type LabCushion } from './labShot';
 import { SpeedGraph } from './SpeedGraph';
-import { tableBounds, TableView } from './TableView';
+import type { ShotEvent } from '../physics/simulate';
+import { TableView } from './TableView';
 import { usePlayback } from './usePlayback';
 
 const { table, cue, objectBall } = DEFAULT_PHYSICS;
@@ -49,6 +50,15 @@ const STRAIGHT = {
   objectX: 900,
   objectY: INITIAL.objectY,
 };
+const CUSHION = { power: 25, side: 0, follow: 0, startX: 400, startY: 300, objectOn: false };
+/** Along the right-hand cushion, just too far out to go cleanly into the corner. */
+const JAW = { direction: 0, side: 0, follow: 0, startX: 1200, startY: 42.5, objectOn: false };
+const CUSHION_SETUPS: [string, Partial<Settings>][] = [
+  ['Square on', { ...CUSHION, direction: 90 }],
+  ['At an angle', { ...CUSHION, direction: 70 }],
+  ['Jaw, hard', { ...JAW, power: 60 }],
+  ['Jaw, soft', { ...JAW, power: 8 }],
+];
 const SETUPS: [string, Partial<Settings>][] = [
   // Just enough backspin to have worn off on arrival.
   ['Straight stun', { ...STRAIGHT, follow: -6 }],
@@ -100,7 +110,6 @@ function Field({ label, unit, value, min, max, step = 1, onChange }: FieldProps)
 
 export function PhysicsLab() {
   const [settings, setSettings] = useState(INITIAL);
-  const [wide, setWide] = useState(false);
   const config = settings.equalBalls ? EQUAL_BALLS : DEFAULT_PHYSICS;
   const { cueBall } = config;
 
@@ -136,21 +145,7 @@ export function PhysicsLab() {
   };
 
   const [ball, object] = lab.result.positionAt(time);
-  const points = lab.traces.flat();
   const start = lab.launch.position;
-  const whole = tableBounds(table);
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const margin = 0.1;
-  const view = wide
-    ? {
-        minX: Math.min(whole.minX, ...xs) - margin,
-        minY: Math.min(whole.minY, ...ys) - margin,
-        maxX: Math.max(whole.maxX, ...xs) + margin,
-        maxY: Math.max(whole.maxY, ...ys) + margin,
-      }
-    : whole;
-  const leaves = points.some((p) => p.x < 0 || p.x > table.length || p.y < 0 || p.y > table.width);
   const aimLength = 0.3;
 
   const readings: [string, string][] = [
@@ -168,11 +163,7 @@ export function PhysicsLab() {
       <h1>Physics Lab</h1>
       <div className="lab">
         <div className="stage">
-          <TableView
-            table={table}
-            view={view}
-            label="Pool table with the balls' paths, baulk end on the left"
-          >
+          <TableView table={table} label="Pool table with the balls' paths, baulk end on the left">
             <line
               className="aim"
               x1={start.x}
@@ -196,7 +187,7 @@ export function PhysicsLab() {
                 r={cueBall.radius}
               />
             )}
-            {object && (
+            {object && object.motion !== 'potted' && (
               <circle
                 className="object-ball"
                 cx={object.position.x}
@@ -204,7 +195,7 @@ export function PhysicsLab() {
                 r={object.radius}
               />
             )}
-            {ball && (
+            {ball && ball.motion !== 'potted' && (
               <circle
                 className="cue-ball"
                 cx={ball.position.x}
@@ -232,21 +223,10 @@ export function PhysicsLab() {
               }}
             />
             <output>{time.toFixed(2)} s</output>
-            <label>
-              <input
-                type="checkbox"
-                checked={wide}
-                onChange={(e) => {
-                  setWide(e.target.checked);
-                }}
-              />
-              Zoom out to whole path
-            </label>
           </div>
           <p className="note">
-            {leaves
-              ? 'No cushions yet, so a ball runs off the table. The distances are what it would travel on endless cloth.'
-              : 'This shot stops on the table.'}
+            {outcome('Cue ball', CUE_BALL, lab.result.events)}
+            {object && ` ${outcome('Object ball', object.id, lab.result.events)}`}
           </p>
         </div>
         <div className="side">
@@ -255,6 +235,20 @@ export function PhysicsLab() {
             <h3>Object ball set-ups</h3>
             <div className="presets">
               {SETUPS.map(([name, part]) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    change(part);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <h3>Cushion and pocket set-ups</h3>
+            <div className="presets">
+              {CUSHION_SETUPS.map(([name, part]) => (
                 <button
                   key={name}
                   type="button"
@@ -410,6 +404,7 @@ export function PhysicsLab() {
             </table>
           </section>
           {lab.contact && <ContactPanel contact={lab.contact} />}
+          {lab.cushion && <CushionPanel cushion={lab.cushion} />}
           <SpeedGraph shot={lab} config={config} time={time} onSeek={seek} />
         </div>
       </div>
@@ -455,6 +450,52 @@ function spinText(ball: Ball): string {
   if (ball.motion === 'rolling') return 'rolling';
   if (Math.abs(roll) < 0.03) return 'stun';
   return roll > 0 ? `${(roll * 100).toFixed(0)}% roll` : `${(-roll * 100).toFixed(0)}% backspin`;
+}
+
+function CushionPanel({ cushion }: { cushion: LabCushion }) {
+  const { time, part, before, after, angleIn, angleOut } = cushion;
+  const rows: [string, string][] = [
+    ['Arrives', `${speed(before).toFixed(2)} m/s, ${spinText(before)}`],
+    ['Leaves', `${speed(after).toFixed(2)} m/s`],
+    ['Angle in, from square', degreesText(angleIn)],
+    ['Angle out, from square', degreesText(angleOut)],
+  ];
+  return (
+    <section className="panel" aria-labelledby="cushion-title">
+      <h2 id="cushion-title">
+        Cue ball&rsquo;s first {part === 'jaw' ? 'jaw' : 'cushion'} at {time.toFixed(2)} s
+      </h2>
+      <table>
+        <tbody>
+          {rows.map(([name, value]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">
+        {angleOut < 0
+          ? 'A negative angle out means it comes back on itself along the cushion.'
+          : 'As it leaves the cushion. Spin may bend the path a little afterwards.'}
+      </p>
+    </section>
+  );
+}
+
+/** What became of a ball, in a few words. */
+function outcome(name: string, id: string, events: readonly ShotEvent[]): string {
+  const count = (part: 'nose' | 'jaw') =>
+    events.filter((e) => e.type === 'cushion' && e.ball === id && e.part === part).length;
+  const plural = (n: number, one: string) => (n > 0 ? [`${n} ${one}${n > 1 ? 's' : ''}`] : []);
+  const pot = events.find((e) => e.type === 'pot' && e.ball === id);
+  const parts = [
+    ...plural(count('nose'), 'cushion'),
+    ...plural(count('jaw'), 'jaw hit'),
+    pot?.type === 'pot' ? `potted in the ${pot.pocket.replace('-', ' ')} pocket` : 'stays up',
+  ];
+  return `${name}: ${parts.join(', ')}.`;
 }
 
 function ContactPanel({ contact }: { contact: LabContact }) {

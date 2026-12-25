@@ -16,6 +16,7 @@ export function timeToTransition(ball: Ball, { cloth, gravity }: MotionConfig): 
     case 'spinning':
       return Math.abs(ball.spin.z) / cloth.sideSpinDecay;
     case 'stationary':
+    case 'potted':
       return Infinity;
   }
 }
@@ -75,6 +76,7 @@ export function advance(ball: Ball, t: number, config: MotionConfig): Ball {
     case 'spinning':
       return { ...ball, spin: { x: 0, y: 0, z } };
     case 'stationary':
+    case 'potted':
       return ball;
   }
 }
@@ -91,7 +93,7 @@ export interface Segment {
   readonly ball: Ball;
 }
 
-/** The whole undisturbed path of one ball. The last segment is stationary and never ends. */
+/** The whole undisturbed path of one ball. The last segment never ends. */
 export function freePath(ball: Ball, config: MotionConfig): Segment[] {
   const path: Segment[] = [];
   let start = 0;

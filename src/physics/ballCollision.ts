@@ -1,7 +1,7 @@
-import { withMotion, type Ball, type Vec3 } from './ball';
+import { spinEnergy, withMotion, type Ball, type Vec3 } from './ball';
 import type { BallBallConfig } from './config';
 import { acceleration, type MotionConfig } from './motion';
-import { firstDescent } from './polynomial';
+import { timeToDistance } from './approach';
 
 /**
  * PHY-7: distance between centres, seen from above, when two balls touch. Both rest on the bed,
@@ -13,14 +13,10 @@ export const contactDistance = (a: Ball, b: Ball): number => 2 * Math.sqrt(a.rad
 export const gapBetween = (a: Ball, b: Ball): number =>
   Math.hypot(b.position.x - a.position.x, b.position.y - a.position.y) - contactDistance(a, b);
 
-// Numerical settings, not physical constants (SPEC PHY-18).
-
-/** Gaps below this (m) are rounding error: the balls are touching. */
-const TOUCHING = 1e-12;
 /**
- * Balls part at no less than this speed (m/s). One ball pushing steadily on another is really a
- * lasting contact, but here it is a series of impacts, and without a minimum they would come ever
- * faster and never end.
+ * PHY-18: balls part at no less than this speed (m/s). One ball pushing steadily on another is
+ * really a lasting contact, but here it is a series of impacts, and without a minimum they would
+ * come ever faster and never end. Numerical, not physical. Cushions follow the same rule.
  */
 export const GENTLE = 1e-3;
 
@@ -31,28 +27,14 @@ export const GENTLE = 1e-3;
 export function timeToContact(a: Ball, b: Ball, horizon: number, config: MotionConfig): number {
   const aa = acceleration(a, config);
   const ab = acceleration(b, config);
-  const [dx, dy] = [b.position.x - a.position.x, b.position.y - a.position.y];
-  const [vx, vy] = [b.velocity.x - a.velocity.x, b.velocity.y - a.velocity.y];
-  const [ax, ay] = [0.5 * (ab.x - aa.x), 0.5 * (ab.y - aa.y)];
-  const v = Math.hypot(vx, vy);
-  const halfA = Math.hypot(ax, ay);
-  if (v === 0 && halfA === 0) return Infinity;
-
-  const distance = Math.hypot(dx, dy);
-  const target = contactDistance(a, b);
-  if (distance - target > (v + halfA * horizon) * horizon) return Infinity;
-  const closing = dx * vx + dy * vy;
-  const curvature = vx * vx + vy * vy + 2 * (dx * ax + dy * ay);
-  let excess = (distance - target) * (distance + target);
-  if (distance - target <= TOUCHING) {
-    // Touching. If they are being pressed together they meet now; otherwise they part, and meet
-    // again only on returning to their present distance.
-    if (closing < 0 || (closing === 0 && curvature < 0)) return 0;
-    excess = 0;
-  }
-  // (Distance between centres)² − target², which is a quartic in time.
-  return firstDescent(
-    [excess, 2 * closing, curvature, 2 * (vx * ax + vy * ay), ax * ax + ay * ay],
+  return timeToDistance(
+    b.position.x - a.position.x,
+    b.position.y - a.position.y,
+    b.velocity.x - a.velocity.x,
+    b.velocity.y - a.velocity.y,
+    ab.x - aa.x,
+    ab.y - aa.y,
+    contactDistance(a, b),
     horizon,
   );
 }
@@ -101,7 +83,7 @@ export function collide(a: Ball, b: Ball, config: BallBallConfig): readonly [Bal
   if (parting < GENTLE) {
     // The extra parting speed is paid for from spin, so that energy never increases, and by no
     // more than half of it.
-    const available = spinEnergy(a, spins[0]) + spinEnergy(b, spins[1]);
+    const available = spinEnergy(spins[0], a) + spinEnergy(spins[1], b);
     const lossless = approach * approach;
     parting = Math.max(parting, Math.min(GENTLE, Math.sqrt(lossless + available / reducedMass)));
     const gained = 0.5 * reducedMass * (parting * parting - lossless);
@@ -121,6 +103,3 @@ export function collide(a: Ball, b: Ball, config: BallBallConfig): readonly [Bal
     });
   return [after(a, 1, spins[0]), after(b, -1, spins[1])];
 }
-
-const spinEnergy = (ball: Ball, w: Vec3): number =>
-  0.2 * ball.mass * ball.radius ** 2 * (w.x ** 2 + w.y ** 2 + w.z ** 2);

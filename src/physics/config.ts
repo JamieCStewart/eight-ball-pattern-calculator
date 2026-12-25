@@ -1,28 +1,42 @@
 /**
  * PHY-6: the single home for physical constants. SI units. Values and sources are in SPEC §3.2–3.3.
- * Cushion coefficients join it when Stage 3 needs them.
  */
+export interface PocketConfig {
+  /** Narrowest gap between the two rounded jaws. */
+  readonly opening: number;
+  /** Radius of the jaws, seen from above. */
+  readonly jawRadius: number;
+  /**
+   * How far the front of the drop edge reaches onto the table, along the pocket's axis: from where
+   * the cushion lines would cross (corner) or from the cushion line (middle). Negative is behind.
+   */
+  readonly dropOffset: number;
+  /** Radius of the drop edge. */
+  readonly dropRadius: number;
+}
+
 export interface TableConfig {
   /** Playing surface along x, from the baulk cushion nose to the top cushion nose. */
   readonly length: number;
   /** Playing surface along y, between the side cushion noses. */
   readonly width: number;
-  /** Corner pocket opening, between the jaw tips. */
-  readonly cornerPocketOpening: number;
-  /** Middle pocket opening, between the jaw tips. */
-  readonly middlePocketOpening: number;
+  readonly cornerPocket: PocketConfig;
+  readonly middlePocket: PocketConfig;
+  /** Height above the cloth of the cushion's contact edge. */
+  readonly noseHeight: number;
   /** Distance of the break line from the baulk cushion. */
   readonly breakLineX: number;
   /** Distance of the eight-ball spot from the baulk cushion; it lies on the centre line. */
   readonly eightBallSpotX: number;
 }
 
-/** Rasson Apollo II, 7 ft (SPEC §3.2). The pocket openings are assumptions until measured (Q3). */
+/** Rasson Apollo II, 7 ft (SPEC §3.2). Pockets and nose height are assumptions until measured (Q3). */
 export const APOLLO_II: TableConfig = {
   length: 1.8288,
   width: 0.9144,
-  cornerPocketOpening: 0.085,
-  middlePocketOpening: 0.095,
+  cornerPocket: { opening: 0.085, jawRadius: 0.04, dropOffset: 0.01, dropRadius: 0.05 },
+  middlePocket: { opening: 0.095, jawRadius: 0.03, dropOffset: -0.008, dropRadius: 0.05 },
+  noseHeight: 0.036,
   breakLineX: 0.36576,
   eightBallSpotX: 1.3716,
 };
@@ -48,6 +62,12 @@ export interface BallBallConfig {
   readonly friction: { readonly floor: number; readonly extra: number; readonly decay: number };
 }
 
+export interface CushionConfig {
+  /** Square root of the fraction of the work done on the cushion that it gives back. */
+  readonly restitution: number;
+  readonly friction: number;
+}
+
 export interface CueConfig {
   readonly mass: number;
   /** Effective mass of the tip end, mₑ: it sets how much side spin deflects the ball. */
@@ -66,8 +86,11 @@ export interface PhysicsConfig {
   readonly objectBall: BallSpec;
   readonly cloth: ClothConfig;
   readonly ballBall: BallBallConfig;
+  readonly cushion: CushionConfig;
   readonly cue: CueConfig;
   readonly gravity: number;
+  /** Leave out cushions and pockets, so balls roll on for ever. For tests and comparisons. */
+  readonly endless?: boolean;
 }
 
 export const DEFAULT_PHYSICS: PhysicsConfig = {
@@ -76,6 +99,7 @@ export const DEFAULT_PHYSICS: PhysicsConfig = {
   objectBall: { radius: 0.0254, mass: 0.1195 },
   cloth: { slidingFriction: 0.2, rollingResistance: 0.01, sideSpinDecay: 10.9 },
   ballBall: { restitution: 0.95, friction: { floor: 0.00995, extra: 0.108, decay: 1.088 } },
+  cushion: { restitution: 0.98, friction: 0.14 },
   cue: {
     mass: 0.51,
     tipEndMass: 0.00567,

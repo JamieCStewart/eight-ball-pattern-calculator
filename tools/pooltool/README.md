@@ -11,6 +11,7 @@ python3.13 -m venv .venv
   scipy attrs cattrs msgpack msgpack-numpy pyyaml click pillow h5py h11 "rich<15"
 .venv/bin/python tools/pooltool/single_ball.py
 .venv/bin/python tools/pooltool/ball_ball.py
+.venv/bin/python tools/pooltool/cushion.py
 ```
 
 Regenerate a fixture only when its inputs change, never to make a failing test pass.

@@ -67,8 +67,9 @@ Reference table: **Rasson Apollo II, 7 ft**.
 | Playing surface | 1828.8 × 914.4 mm (6 × 3 ft) | Retailers list 1.83 × 0.91 m |
 | Object ball | 50.8 mm (2 in), 119.5 g | Size: retailer. Mass ⚠ scaled from a 170.1 g, 57.15 mm pool ball |
 | Cue ball | 47.6 mm (1⅞ in), 98.4 g | Size: retailer. Mass ⚠ as above |
-| Corner / middle pocket opening | 85 mm / 95 mm ⚠ | Generic retail guide. **No published Apollo figure found**: measure (Q3) |
-| Pocket jaws | Rounded; radius ⚠ set in Stage 3 | English table style |
+| Corner / middle pocket opening | 85 mm / 95 mm ⚠ | Narrowest gap between the jaws. Generic retail guide. **No published Apollo figure found**: measure (Q3) |
+| Corner / middle jaw radius | 40 mm / 30 mm ⚠ | Rounded, English table style. Our guess |
+| Drop edge | Radius 50 mm. Its front is 10 mm onto the table from where the cushion lines cross (corner), or 8 mm behind the cushion line (middle) ⚠ | Our guess. Changing the depth by 1 cm hardly affects what is potted |
 | Cushion nose height | 36 mm ⚠ | Retailers list "cushion height" 36 mm; assumed to mean the nose, not the top of the rail (Q3) |
 | Break line | 365.8 mm from the baulk cushion (⅕ length) | Rule 2 |
 | Eight-ball spot | On the centre line, 1371.6 mm from the baulk cushion | Rule 2: intersection of the centre-to-corner diagonals |
@@ -112,8 +113,8 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
   Squirt turns the ball away from the side applied: tan α = (5/2)·s·√(1−s²) / (1 + m/mₑ + (5/2)(1−s²)), with s = a/R and mₑ the effective tip-end mass.
 - **PHY-12 Miscue.** A tip offset beyond the limit gives a weak, misdirected strike. The UI cannot select one, but execution noise can produce one. ⚠ No standard model exists, so ours is: the tip grips only as far out as the limit, so speed and spin are those of a strike at the limit in the same clock direction, times the retained fraction; and the ball is thrown away from the tip's side by the sideways part of asin(offset/R) − asin(limit). The Physics Lab may select one deliberately.
 - **PHY-13 Ball–ball.** Inelastic normal impulse plus Coulomb friction, handling both slip and no-slip, for unequal balls. Must reproduce cut-induced and spin-induced throw. The line of centres is treated as level and the bed absorbs any vertical motion (PHY-1); the real slope between our unequal balls is 1.9°. Compared with pooltool's sloping impact, this changes velocities by under 0.6% and spin by under 2.5% of the incoming speed.
-- **PHY-14 Ball–cushion.** The Mathavan 2010 impulse model, with contact above ball centre and friction at both cushion and cloth. Side spin must change the rebound angle. If it is too slow, precompute a lookup table verified against the full model.
-- **PHY-15 Pockets.** Jaws are arcs that balls bounce off, so balls can rattle out. A ball is potted when its centre crosses the pocket's drop edge.
+- **PHY-14 Ball–cushion.** The Mathavan 2010 impulse model, with contact above ball centre and friction at both cushion and cloth. Side spin must change the rebound angle. It takes about 10 µs an impact, so no lookup table is needed. Seen from above, a ball touches the nose at √(R² − (h − R)²) from its centre, h being the nose height, not at R. A ball leaves a cushion at 1 mm/s or more, on the terms of PHY-18.
+- **PHY-15 Pockets.** Jaws are arcs that balls bounce off, so balls can rattle out. They continue the straight noses without a corner, and rebound by PHY-14. A ball is potted when its centre crosses the pocket's drop edge, a circle that overlaps the jaws so that there is no way out behind them.
 
 ### 3.6 Algorithm
 
@@ -137,7 +138,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 | No overlap | No two balls overlap beyond 1 nm at any event |
 | Independent reference | Agreement with [pooltool](https://github.com/ekiefl/pooltool) fixtures (see below) |
 
-  **pooltool** is an open-source Python engine (Apache-2.0) used only to generate fixture files offline; it is never a runtime dependency. Its full simulator requires all balls to have the same size and mass, so whole-shot fixtures use an equal-ball configuration and unequal-ball impacts are checked one collision at a time. Agreement is evidence of a correct implementation, not proof of realism.
+  **pooltool** is an open-source Python engine (Apache-2.0) used only to generate fixture files offline; it is never a runtime dependency. Its full simulator requires all balls to have the same size and mass, so whole-shot fixtures use an equal-ball configuration and unequal-ball impacts are checked one collision at a time. Cushions are checked by single impacts and by one-ball shots round a table without pockets. Agreement is evidence of a correct implementation, not proof of realism.
 
 - **PHY-20 Speed target:** median ordinary shot ≤ 2 ms on one core in Node. ⚠ Unproven until measured in Stage 4.
 
@@ -275,7 +276,7 @@ Definitions to compare then:
 | # | Question | Default until answered | Needed by |
 |---|---|---|---|
 | Q2 | Colour pattern of the rack? | Fixed pattern from standard English racking, shown to you in Stage 4 | Stage 4 |
-| Q3 | Can you measure an Apollo II: pocket openings between the jaw tips, and the height of the cushion's contact edge above the cloth? | §3.2 values | Stage 3 |
+| Q3 | Can you measure an Apollo II: narrowest pocket openings, jaw radius, and the height of the cushion's contact edge above the cloth? | §3.2 values: owner chose these for Stage 3 | When possible |
 | Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
 | Q6 | How good is the "natural player"? | Club | Stage 7 |
 | Q7 | What does "best shot" mean (§6.2)? | None: must be agreed | Stage 8 |
