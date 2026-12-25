@@ -4,3 +4,4 @@ package-lock.json
 # Prose and Claude Code setup are formatted by hand.
 *.md
 .claude/
+tests/fixtures/
