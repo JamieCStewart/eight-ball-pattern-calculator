@@ -1,13 +1,13 @@
 # English Eight-Ball: Specification
 
-Status: **draft v1, awaiting owner review.** This is the source of truth for *what* we build. [PLAN.md](PLAN.md) covers the order.
+Status: **draft v2.** This is the source of truth for *what* we build. [PLAN.md](PLAN.md) covers the order.
 Requirement IDs (`PHY-3`, `RUL-12`, …) are cited in tests and commits. Items marked ⚠ are assumptions; they are collected in §8.
 
 ## 1. Purpose
 
 1. **Simulate** English eight-ball pool accurately enough that shot outcomes, including spin and position, can be trusted.
 2. **Play** it as a two-person, same-browser game.
-3. **Find the best shot for a realistic player**: the one with the best expected result once human error in direction, power and spin is included, not the best shot for a perfect robot.
+3. **Find the best shot for a realistic player**, once human error in direction, power and spin is included, not the best shot for a perfect robot. What "best" means is **deliberately undecided** until the engine and front end are finished (§6.2).
 
 Goal 3 is the point of the project. It drives two design constraints: the engine must be **fast** (thousands of simulations per decision) and **deterministic** (randomness is added to the shot, never inside the physics).
 
@@ -23,6 +23,10 @@ TypeScript (strict) throughout, one package, Vite + React for the UI, Vitest for
 | `src/rules` | Judges a `ShotResult`, returns the next game state | `physics` types |
 | `src/ai` | Execution noise, candidate shots, evaluation | `physics`, `rules` |
 | `src/ui` | React app, rendering, input | all |
+
+- **ARC-1** The app is a **static web page**: `npm run build` produces plain files that any static host can serve. No server, database, API keys or network calls at run time; everything, AI included, runs in the browser.
+- **ARC-2** It works from a sub-path (such as `/eight-ball-pattern-calculator/` on GitHub Pages) and needs no special HTTP headers. That rules out `SharedArrayBuffer`; workers communicate by messages.
+- **ARC-3** Supports current desktop Chrome, Edge, Firefox and Safari.
 
 `physics`, `rules` and `ai` are pure: no DOM, no React, no clock, no `Math.random()`. Randomness comes from a seeded generator passed as an argument.
 
@@ -54,14 +58,16 @@ interface ShotResult {
 
 ### 3.2 Table and balls
 
+Reference table: **Rasson Apollo II, 7 ft**.
+
 | Quantity | Value | Basis |
 |---|---|---|
-| Playing surface | 1828.8 × 914.4 mm (6 × 3 ft, a "7 ft table") | IEPF minimum size |
-| Object ball | 50.8 mm (2 in), 119.5 g | Mass ⚠ scaled from a 170.1 g, 57.15 mm pool ball |
-| Cue ball | 47.6 mm (1⅞ in), 98.4 g | Mass ⚠ as above |
-| Corner / middle pocket opening | 85 mm / 95 mm ⚠ | Retail guides; no official template found |
+| Playing surface | 1828.8 × 914.4 mm (6 × 3 ft) | Retailers list 1.83 × 0.91 m |
+| Object ball | 50.8 mm (2 in), 119.5 g | Size: retailer. Mass ⚠ scaled from a 170.1 g, 57.15 mm pool ball |
+| Cue ball | 47.6 mm (1⅞ in), 98.4 g | Size: retailer. Mass ⚠ as above |
+| Corner / middle pocket opening | 85 mm / 95 mm ⚠ | Generic retail guide. **No published Apollo figure found**: measure (Q3) |
 | Pocket jaws | Rounded; radius ⚠ set in Stage 3 | English table style |
-| Cushion nose height | 32.3 mm ⚠ | 0.635 × object ball diameter |
+| Cushion nose height | 36 mm ⚠ | Retailers list "cushion height" 36 mm; assumed to mean the nose, not the top of the rail (Q3) |
 | Break line | 365.8 mm from the baulk cushion (⅕ length) | Rule 2 |
 | Eight-ball spot | On the centre line, 1371.6 mm from the baulk cushion | Rule 2: intersection of the centre-to-corner diagonals |
 
@@ -129,7 +135,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 
 ## 4. Rules
 
-Source: **International Eightball Pool Rules v2b**, supplied by the owner. Numbers in brackets are its clauses. The text is paraphrased here because this repository is public. The EPA now lists a later version, v2d (December 2025) ⚠.
+Source: **International Eightball Pool Rules v2b**, supplied and confirmed by the owner. Numbers in brackets are its clauses. The text is paraphrased here because this repository is public. The EPA lists a later v2d; we are not following it.
 
 ### 4.1 Frame and break
 
@@ -171,7 +177,7 @@ Source: **International Eightball Pool Rules v2b**, supplied by the owner. Numbe
 
 - **RUL-20 Loss of turn:** the opponent plays from where the cue ball lies [6d].
 - **RUL-21 Standard foul:** the opponent gets **one** visit with the cue ball placed **anywhere** [6e]. Fouls the simulation can detect: in-off, no legal shot, failure to play away from a touching ball, playing from outside baulk when required, and time foul if the shot clock is on.
-- **RUL-22 Loss of frame** [6f]: potting the eight-ball on a foul; or while any of your group remained at the start of the shot, including potting both together. Neither applies on the break. ⚠ Potting it on an open table is also treated as loss of frame.
+- **RUL-22 Loss of frame** [6f]: potting the eight-ball on a foul; or while any of your group remained at the start of the shot, including potting both together. Neither applies on the break. Potting it on an open table after the break is also loss of frame (owner's ruling; the source is not explicit).
 - **RUL-23** Potting the eight-ball legally wins, even if an opponent's ball drops on the same shot.
 - **RUL-24 Stalemate:** by mutual agreement; re-rack with the original breaker [6g].
 - **RUL-25 Shot clock:** optional, off by default; 45 s, with one 15 s extension per player per frame [6j].
@@ -231,11 +237,19 @@ The expert direction and tip figures match those used in the computational pool 
 
 ### 6.2 Choosing the shot
 
+> **Provisional.** The definition of "best shot" is parked until Stages 0–6 are done, then agreed with the owner before Stage 8. Nothing earlier may depend on it. AI-7 to AI-9 describe one candidate, not a decision.
+
+Definitions to compare then:
+
+- **Clearance:** the shot that starts the sequence most likely to finish the frame in this visit.
+- **Frame win:** the shot giving the highest chance of winning the frame eventually, including safeties and what the opponent may do next.
+
+
 - **AI-5 Generate** candidates: for each legal ball and pocket, direct pots, plus simple combinations and one-cushion escapes and safeties; each over a grid of power and spin.
 - **AI-6 Screen** with a noiseless simulation, then a few noisy ones.
 - **AI-7 Evaluate** survivors by Monte Carlo: simulate many noisy executions, judge each with the real rules, and average the value of the resulting positions. Spend more samples on the closest contenders, and use the same random draws for all candidates so comparisons are fair.
-- **AI-8 Value** is the estimated probability of winning the frame, always from the shooter's viewpoint: 1 for a win, 0 for a loss, `1 − V(opponent)` when the turn passes. V starts as a hand-written estimate and is checked against AI self-play.
-- **AI-9 Best shot** = highest expected value under noise. Report alongside it the pot %, foul %, uncertainty, and the shot a **perfect** player would choose.
+- **AI-8 Value** (frame-win definition) is the estimated probability of winning the frame, always from the shooter's viewpoint: 1 for a win, 0 for a loss, `1 − V(opponent)` when the turn passes. V starts as a hand-written estimate and is checked against AI self-play.
+- **AI-9 Best shot** = highest expected value under noise, for whichever definition is agreed. The definition is a replaceable part of the evaluator. Report alongside it the pot %, foul %, uncertainty, and the shot a **perfect** player would choose.
 - **AI-10** If the leading candidates cannot be separated statistically, say so.
 - **AI-11** Also decides ball-in-hand placement, group calls, and whether to break after an illegal break.
 - **AI-12** Default thinking budget 5 s per shot, adjustable. ⚠ Depends on PHY-20.
@@ -252,16 +266,18 @@ The expert direction and tip figures match those used in the computational pool 
 
 | # | Question | Default until answered | Needed by |
 |---|---|---|---|
-| Q1 | You supplied rules v2b; the EPA lists v2d (Dec 2025). Which should we follow? | v2b | Stage 5 |
 | Q2 | Colour pattern of the rack? | Fixed pattern from standard English racking, shown to you in Stage 4 | Stage 4 |
-| Q3 | A specific real table to match (make, pocket widths)? | §3.2 values | Stage 3 |
+| Q3 | Can you measure an Apollo II: pocket openings between the jaw tips, and the height of the cushion's contact edge above the cloth? | §3.2 values | Stage 3 |
 | Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
-| Q5 | Eight-ball potted on an open table after the break: loss of frame? | Yes | Stage 5 |
 | Q6 | How good is the "natural player"? | Club | Stage 7 |
+| Q7 | What does "best shot" mean (§6.2)? | None: must be agreed | Stage 8 |
+
+**Settled:** rules v2b (was Q1); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
 
 ## 9. Sources
 
 - International Eightball Pool Rules v2b, supplied by the owner. [EPA rules index](https://www.epa.org.uk/rules/) · [v2d](https://www.epa.org.uk/rules/international_2d.php)
+- Rasson Apollo II: [Home Leisure Direct](https://www.homeleisuredirect.com/pool_tables/rasson-pool-tables/rasson-apollo-pool-table.html), [Liberty Games](https://www.libertygames.co.uk/store/pool_tables/slate-bed/apollo-ii/) (read through search extracts)
 - [Dr Dave: physical properties](https://drdavepoolinfo.com/?p=2349)
 - [Mathavan, Jackson & Parkin 2010: cushion impacts](https://dspace.lboro.ac.uk/2134/15087)
 - [pooltool](https://github.com/ekiefl/pooltool) 1.0.1: equations in §3.4–3.5 were checked against its source

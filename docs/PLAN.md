@@ -21,9 +21,9 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 Stages 1–4 share a **Physics Lab** page: set up balls, enter a shot, watch it, read off the numbers. It is how you check the physics by eye, and it becomes the base for the game UI.
 
 ## Stage 0: Project skeleton
-- **Build:** Vite, React, TypeScript strict, Vitest, linter/formatter, CI, folder boundaries from SPEC §2 enforced by lint. Scripts `dev`, `build`, `test`, `check`.
-- **Automated:** `npm run check` passes locally and in CI; a deliberately illegal import (UI from physics) fails lint.
-- **You verify:** `npm install && npm run dev` opens a page with an empty table drawn to scale.
+- **Build:** Vite, React, TypeScript strict, Vitest, linter/formatter, CI, folder boundaries from SPEC §2 enforced by lint. Scripts `dev`, `build`, `test`, `check`. Static build (ARC-1–3) with a GitHub Pages deploy workflow, so later stages can be checked in a browser without installing anything.
+- **Automated:** `npm run check` passes locally and in CI; a deliberately illegal import (UI from physics) fails lint; the built files load correctly from a sub-path on a plain file server.
+- **You verify:** `npm install && npm run dev` opens a page with an empty table drawn to scale. For the public link, you enable Pages once in the repository settings (Source: GitHub Actions); deploys then run from the default branch.
 
 ## Stage 1: One ball moving correctly
 - **Build:** PHY-1–4, 6, 8–12: config, vectors, cue strike, sliding/rolling/spinning, squirt. Physics Lab v1.
@@ -48,7 +48,7 @@ Stages 1–4 share a **Physics Lab** page: set up balls, enter a shot, watch it,
 > **Physics gate:** later stages rest on this. Play with the Lab until you trust it.
 
 ## Stage 5: Rules
-- **Build:** SPEC §4 as a pure judge and state machine, no UI. Answers Q1, Q4, Q5.
+- **Build:** SPEC §4 as a pure judge and state machine, no UI. Answers Q4.
 - **Automated:** at least one test per `RUL` ID; random legal play for 1,000 frames always reaches a valid end state.
 - **You verify:** read the generated scenario table (situation → ruling → clause) and flag anything you would referee differently.
 
@@ -62,6 +62,8 @@ Two parts, each checked separately.
 - **Build:** SPEC §6.1; Lab "play this 200 times" view showing the scatter of outcomes and pot %. Answers Q6.
 - **Automated:** AI-1–4; sampled spread matches the formula; fixed seed reproduces exactly.
 - **You verify:** try shots you know from real life at each skill level and compare the pot % with experience. We tune until it feels right; the calibration table is saved in the repo.
+
+> **Definition gate:** Stages 8–10 are provisional. Before Stage 8 we agree what "best shot" means (SPEC §6.2, Q7) and revise them to match.
 
 ## Stage 8: Shot evaluation
 - **Build:** AI-5–8, 10 as a Node command: position in, ranked shots out.
