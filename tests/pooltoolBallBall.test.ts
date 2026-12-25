@@ -41,6 +41,7 @@ const fixture = JSON.parse(
 
 const config: PhysicsConfig = {
   ...DEFAULT_PHYSICS,
+  endless: true,
   gravity: fixture.gravity,
   cloth: {
     slidingFriction: fixture.us,

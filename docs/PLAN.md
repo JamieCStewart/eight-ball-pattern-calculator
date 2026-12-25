@@ -9,7 +9,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 | 0 | Project skeleton | Done |
 | 1 | One ball moving correctly | Done |
 | 2 | Ball–ball collisions | Done |
-| 3 | Cushions and pockets | Not started |
+| 3 | Cushions and pockets | Awaiting verification |
 | 4 | Full table, break, validation | Not started |
 | 5 | Rules | Not started |
 | 6 | Two-player game | Not started |

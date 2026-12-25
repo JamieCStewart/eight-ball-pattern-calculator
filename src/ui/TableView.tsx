@@ -1,38 +1,22 @@
 import type { ReactNode } from 'react';
 import type { TableConfig } from '../physics/config';
-import { CUSHION_DEPTH, cushions, pocketHoles, RAIL_WIDTH } from './tableGeometry';
-
-/** A region of the table plane, in metres with y up. */
-export interface Bounds {
-  readonly minX: number;
-  readonly minY: number;
-  readonly maxX: number;
-  readonly maxY: number;
-}
-
-export const tableBounds = (table: TableConfig): Bounds => ({
-  minX: -RAIL_WIDTH,
-  minY: -RAIL_WIDTH,
-  maxX: table.length + RAIL_WIDTH,
-  maxY: table.width + RAIL_WIDTH,
-});
+import { tableShape } from '../physics/table';
+import { CUSHION_DEPTH, cushions, RAIL_WIDTH } from './tableGeometry';
 
 interface TableViewProps {
   table: TableConfig;
   label: string;
-  /** Region to show; the whole table by default. */
-  view?: Bounds;
   /** Drawn on top, in table coordinates. */
   children?: ReactNode;
 }
 
 /** UI-1: top-down table to scale. One SVG user unit is one metre. */
-export function TableView({ table, label, view = tableBounds(table), children }: TableViewProps) {
+export function TableView({ table, label, children }: TableViewProps) {
   const { length, width } = table;
   return (
     <svg
       className="table"
-      viewBox={`${view.minX} ${width - view.maxY} ${view.maxX - view.minX} ${view.maxY - view.minY}`}
+      viewBox={`${-RAIL_WIDTH} ${-RAIL_WIDTH} ${length + 2 * RAIL_WIDTH} ${width + 2 * RAIL_WIDTH}`}
       role="img"
       aria-label={label}
     >
@@ -55,14 +39,8 @@ export function TableView({ table, label, view = tableBounds(table), children }:
         />
         <line className="marking" x1={table.breakLineX} x2={table.breakLineX} y1={0} y2={width} />
         <circle className="spot" cx={table.eightBallSpotX} cy={width / 2} r={0.005} />
-        {pocketHoles(table).map(({ centre, radius }) => (
-          <circle
-            key={`${centre.x},${centre.y}`}
-            className="hole"
-            cx={centre.x}
-            cy={centre.y}
-            r={radius}
-          />
+        {tableShape(table).pockets.map(({ id, drop }) => (
+          <circle key={id} className="hole" cx={drop.centre.x} cy={drop.centre.y} r={drop.radius} />
         ))}
         {cushions(table).map(({ path }) => (
           <path key={path} className="cushion" d={path} />

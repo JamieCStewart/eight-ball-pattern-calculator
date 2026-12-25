@@ -4,6 +4,7 @@ import type { PhysicsConfig } from '../physics/config';
 import { squirtAngle, strike, type Shot } from '../physics/cueStrike';
 import { ballAt, type Segment } from '../physics/motion';
 import { simulate, type ShotResult } from '../physics/simulate';
+import { tableShape, type Nose } from '../physics/table';
 
 /** What happened when the cue ball first met the object ball. Angles in radians. */
 export interface LabContact {
@@ -23,7 +24,21 @@ export interface LabContact {
   readonly deflection: number | undefined;
 }
 
-/** A shot on an endless cloth: what the Lab shows until cushions exist (Stage 3). */
+/** What happened when the cue ball first met a cushion or jaw. */
+export interface LabCushion {
+  readonly time: number;
+  readonly part: 'nose' | 'jaw';
+  readonly before: Ball;
+  readonly after: Ball;
+  /**
+   * Angles from square to the cushion. The rebound is positive if the ball carries on in the
+   * direction it was going along the cushion, negative if it comes back on itself.
+   */
+  readonly angleIn: number;
+  readonly angleOut: number;
+}
+
+/** A shot, with the readings the Lab shows. */
 export interface LabShot {
   readonly result: ShotResult;
   /** The cue ball's path. */
@@ -32,7 +47,7 @@ export interface LabShot {
   readonly final: Ball;
   /** When every ball is completely at rest, spin included. */
   readonly duration: number;
-  /** When the launch slide ends, by turning to rolling or at a contact. Zero if there is none. */
+  /** When the launch slide ends, by turning to rolling or on hitting something. Zero if there is none. */
   readonly slideTime: number;
   readonly slideDistance: number;
   readonly slideEndSpeed: number;
@@ -42,6 +57,7 @@ export interface LabShot {
   /** Points along each ball's path, for drawing. The cue ball is first. */
   readonly traces: readonly Vec2[][];
   readonly contact: LabContact | undefined;
+  readonly cushion: LabCushion | undefined;
 }
 
 const SLIDE_POINTS = 40;
@@ -89,7 +105,14 @@ function describeContact(result: ShotResult, config: PhysicsConfig): LabContact 
     objectAfter.position.y - cueBefore.position.y,
     objectAfter.position.x - cueBefore.position.x,
   );
-  const settled = cue.slice(next).find((s) => s.ball.motion !== 'sliding')?.ball;
+  // Unless something else turns it first.
+  const settled = cue.slice(next).find((s) => s.ball.motion !== 'sliding');
+  const undisturbed = !result.events.some(
+    (e) =>
+      e.time > time &&
+      e.time < (settled?.start ?? 0) &&
+      (e.type === 'cushion' ? e.ball === CUE_BALL : e.type === 'contact'),
+  );
   const outgoing = heading(objectAfter.velocity);
   return {
     time,
@@ -101,7 +124,44 @@ function describeContact(result: ShotResult, config: PhysicsConfig): LabContact 
     thrown: angleBetween(outgoing, centres),
     separation: angleBetween(outgoing, heading(cueAfter.velocity)),
     deflection:
-      settled?.motion === 'rolling' ? angleBetween(incoming, heading(settled.velocity)) : undefined,
+      undisturbed && settled?.ball.motion === 'rolling'
+        ? angleBetween(incoming, heading(settled.ball.velocity))
+        : undefined,
+  };
+}
+
+function describeCushion(result: ShotResult, config: PhysicsConfig): LabCushion | undefined {
+  const hit = result.events.find((e) => e.type === 'cushion' && e.ball === CUE_BALL);
+  const path = result.paths[0];
+  if (hit?.type !== 'cushion' || !path) return undefined;
+  const next = path.findIndex((s) => s.start === hit.time);
+  const [last, following] = [path[next - 1], path[next]];
+  if (!last || !following) return undefined;
+  const before = ballAt([last], hit.time, config);
+  const after = following.ball;
+  const { x, y } = before.position;
+  const { noses, pockets } = tableShape(config.table);
+  // Which way the cushion faces where the ball touches it.
+  let square: Vec2;
+  if (hit.part === 'nose') {
+    const depth = (n: Nose) => (x - n.from.x) * n.normal.x + (y - n.from.y) * n.normal.y;
+    square = noses.reduce((a, b) => (depth(b) < depth(a) ? b : a)).normal;
+  } else {
+    square = pockets
+      .flatMap((p) => p.jaws)
+      .map(({ centre }) => ({ x: x - centre.x, y: y - centre.y }))
+      .reduce((a, b) => (Math.hypot(b.x, b.y) < Math.hypot(a.x, a.y) ? b : a));
+  }
+  const angle = (v: Vec2, sign: 1 | -1) =>
+    Math.atan2(v.x * square.y - v.y * square.x, sign * (v.x * square.x + v.y * square.y));
+  const [angleIn, angleOut] = [angle(before.velocity, -1), angle(after.velocity, 1)];
+  return {
+    time: hit.time,
+    part: hit.part,
+    before,
+    after,
+    angleIn: Math.abs(angleIn),
+    angleOut: angleIn < 0 ? -angleOut : angleOut,
   };
 }
 
@@ -142,6 +202,7 @@ export function playLabShot(
     squirt: squirtAngle(shot.side, config.cueBall.mass, config.cue),
     traces,
     contact: describeContact(result, config),
+    cushion: describeCushion(result, config),
   };
 }
 

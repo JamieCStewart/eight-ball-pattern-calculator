@@ -8,7 +8,8 @@ export interface Vec3 extends Vec2 {
   readonly z: number;
 }
 
-export type Motion = 'sliding' | 'rolling' | 'spinning' | 'stationary';
+/** A potted ball has left play: it stays where it dropped and nothing touches it. */
+export type Motion = 'sliding' | 'rolling' | 'spinning' | 'stationary' | 'potted';
 
 export interface Ball {
   readonly id: string;
@@ -49,11 +50,20 @@ export function slip(ball: Ball): Vec2 {
   return { x: v.x - r * w.y, y: v.y + r * w.x };
 }
 
-export function kineticEnergy(ball: Ball): number {
-  const { velocity: v, spin: w, mass: m, radius: r } = ball;
-  const inertia = 0.4 * m * r * r;
-  return 0.5 * m * (v.x ** 2 + v.y ** 2) + 0.5 * inertia * (w.x ** 2 + w.y ** 2 + w.z ** 2);
-}
+export const spinEnergy = (
+  w: Vec3,
+  { mass, radius }: { readonly mass: number; readonly radius: number },
+): number => 0.2 * mass * radius ** 2 * (w.x ** 2 + w.y ** 2 + w.z ** 2);
+
+export const kineticEnergy = (ball: Ball): number =>
+  0.5 * ball.mass * speed(ball) ** 2 + spinEnergy(ball.spin, ball);
+
+export const potted = (ball: Ball): Ball => ({
+  ...ball,
+  velocity: { x: 0, y: 0 },
+  spin: { x: 0, y: 0, z: 0 },
+  motion: 'potted',
+});
 
 /** Below this a speed (m/s) or spin (rad/s) is rounding error. Numerical, not physical. */
 const NEGLIGIBLE = 1e-10;
