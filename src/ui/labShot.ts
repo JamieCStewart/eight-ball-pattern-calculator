@@ -1,24 +1,47 @@
-import { ballAtRest, slip, speed, type Ball, type Vec2 } from '../physics/ball';
+import { ballAtRest, CUE_BALL, slip, speed, type Ball, type Vec2 } from '../physics/ball';
+import { gapBetween } from '../physics/ballCollision';
 import type { PhysicsConfig } from '../physics/config';
 import { squirtAngle, strike, type Shot } from '../physics/cueStrike';
-import { ballAt, freePath, type Segment } from '../physics/motion';
+import { ballAt, type Segment } from '../physics/motion';
+import { simulate, type ShotResult } from '../physics/simulate';
 
-/** One ball struck on an endless cloth: what the Lab shows until cushions exist (Stage 3). */
+/** What happened when the cue ball first met the object ball. Angles in radians. */
+export interface LabContact {
+  readonly time: number;
+  /** Where the cue ball was. */
+  readonly at: Vec2;
+  readonly cueBefore: Ball;
+  readonly cueAfter: Ball;
+  readonly objectAfter: Ball;
+  /** Between the cue ball's path and the line of centres. Zero is full in the face. */
+  readonly cut: number;
+  /** How far friction turned the object ball from the line of centres. */
+  readonly thrown: number;
+  /** Between the two balls' paths as they part. */
+  readonly separation: number;
+  /** Between the cue ball's path before contact and once rolling again. */
+  readonly deflection: number | undefined;
+}
+
+/** A shot on an endless cloth: what the Lab shows until cushions exist (Stage 3). */
 export interface LabShot {
-  readonly path: Segment[];
+  readonly result: ShotResult;
+  /** The cue ball's path. */
+  readonly path: readonly Segment[];
   readonly launch: Ball;
   readonly final: Ball;
-  /** When the ball comes completely to rest, spin included. */
+  /** When every ball is completely at rest, spin included. */
   readonly duration: number;
-  /** When sliding turns to rolling. Zero if the ball rolls from the start. */
+  /** When the launch slide ends, by turning to rolling or at a contact. Zero if there is none. */
   readonly slideTime: number;
   readonly slideDistance: number;
-  readonly rollingSpeed: number;
-  /** Distance along the path. */
+  readonly slideEndSpeed: number;
+  /** Distance along the cue ball's path. */
   readonly distance: number;
   readonly squirt: number;
-  /** Points along the path, for drawing. */
-  readonly trace: Vec2[];
+  /** Points along each ball's path, for drawing. The cue ball is first. */
+  readonly traces: readonly Vec2[][];
+  readonly contact: LabContact | undefined;
 }
 
 const SLIDE_POINTS = 40;
@@ -29,30 +52,96 @@ const lengthOf = (points: readonly Vec2[]) =>
     return q ? sum + Math.hypot(p.x - q.x, p.y - q.y) : 0;
   }, 0);
 
-export function playLabShot(config: PhysicsConfig, start: Vec2, shot: Shot): LabShot {
-  const launch = strike(ballAtRest('cue', config.cueBall, start), shot, config.cue);
-  const path = freePath(launch, config);
-  const last = path[path.length - 1];
-  if (!last) throw new Error('A path has at least one segment');
-  const slideTime = launch.motion === 'sliding' ? (path[0]?.duration ?? 0) : 0;
-  const rolling = ballAt(path, slideTime, config);
-  // Sliding may curve, so sample it. Rolling is straight.
-  const slide = Array.from(
-    { length: SLIDE_POINTS + 1 },
-    (_, i) => ballAt(path, (slideTime * i) / SLIDE_POINTS, config).position,
+/** Sliding may curve, so it is sampled. Rolling is straight. */
+function tracePath(path: readonly Segment[], config: PhysicsConfig): Vec2[] {
+  return path.flatMap(({ ball, start, duration }) =>
+    ball.motion === 'sliding'
+      ? Array.from(
+          { length: SLIDE_POINTS },
+          (_, i) =>
+            ballAt([{ ball, start, duration }], start + (duration * i) / SLIDE_POINTS, config)
+              .position,
+        )
+      : [ball.position],
   );
-  const trace = [...slide, last.ball.position];
+}
+
+const heading = (v: Vec2) => Math.atan2(v.y, v.x);
+/** The angle between two headings, from 0 to π. */
+const angleBetween = (a: number, b: number) =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+function describeContact(result: ShotResult, config: PhysicsConfig): LabContact | undefined {
+  const contact = result.events.find((e) => e.type === 'contact');
+  const [cue, object] = result.paths;
+  if (!contact || !cue || !object) return undefined;
+  const { time } = contact;
+  // The states either side of the first impact.
+  const next = cue.findIndex((s) => s.start === time);
+  const before = cue[next - 1];
+  const cueAfter = cue[next]?.ball;
+  const objectAfter = object.find((s) => s.start === time && s.ball.motion !== 'stationary')?.ball;
+  if (!before || !cueAfter || !objectAfter) return undefined;
+  const cueBefore = ballAt([before], time, config);
+
+  const incoming = heading(cueBefore.velocity);
+  const centres = Math.atan2(
+    objectAfter.position.y - cueBefore.position.y,
+    objectAfter.position.x - cueBefore.position.x,
+  );
+  const settled = cue.slice(next).find((s) => s.ball.motion !== 'sliding')?.ball;
+  const outgoing = heading(objectAfter.velocity);
   return {
+    time,
+    at: cueBefore.position,
+    cueBefore,
+    cueAfter,
+    objectAfter,
+    cut: angleBetween(incoming, centres),
+    thrown: angleBetween(outgoing, centres),
+    separation: angleBetween(outgoing, heading(cueAfter.velocity)),
+    deflection:
+      settled?.motion === 'rolling' ? angleBetween(incoming, heading(settled.velocity)) : undefined,
+  };
+}
+
+/** True if the object ball would be placed on top of the cue ball. */
+export const overlaps = (config: PhysicsConfig, start: Vec2, object: Vec2): boolean =>
+  gapBetween(
+    ballAtRest(CUE_BALL, config.cueBall, start),
+    ballAtRest('object', config.objectBall, object),
+  ) < 0;
+
+export function playLabShot(
+  config: PhysicsConfig,
+  start: Vec2,
+  shot: Shot,
+  object?: Vec2,
+): LabShot {
+  const cue = ballAtRest(CUE_BALL, config.cueBall, start);
+  const balls = object ? [cue, ballAtRest('object', config.objectBall, object)] : [cue];
+  const result = simulate(config, balls, shot);
+  const launch = strike(cue, shot, config.cue);
+  const path = result.paths[0];
+  const final = result.finalBalls[0];
+  if (!path || !final) throw new Error('The cue ball always has a path');
+  const slides = path.slice(0, 1).filter((s) => s.ball.motion === 'sliding');
+  const slideTime = slides[0]?.duration ?? 0;
+  const slideEnd = ballAt(slides[0] ? slides : path, slideTime, config);
+  const traces = result.paths.map((p) => tracePath(p, config));
+  return {
+    result,
     path,
     launch,
-    final: last.ball,
-    duration: last.start,
+    final,
+    duration: result.duration,
     slideTime,
-    slideDistance: lengthOf(slide),
-    rollingSpeed: speed(rolling),
-    distance: lengthOf(trace),
+    slideDistance: lengthOf([...tracePath(slides, config), slideEnd.position]),
+    slideEndSpeed: speed(slideEnd),
+    distance: lengthOf(traces[0] ?? []),
     squirt: squirtAngle(shot.side, config.cueBall.mass, config.cue),
-    trace,
+    traces,
+    contact: describeContact(result, config),
   };
 }
 

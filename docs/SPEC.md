@@ -19,7 +19,7 @@ TypeScript (strict) throughout, one package, Vite + React for the UI, Vitest for
 
 | Folder | Responsibility | May import |
 |---|---|---|
-| `src/physics` | `simulate(table, balls, shot) → ShotResult` | nothing |
+| `src/physics` | `simulate(config, balls, shot) → ShotResult` | nothing |
 | `src/rules` | Judges a `ShotResult`, returns the next game state | `physics` types |
 | `src/ai` | Execution noise, candidate shots, evaluation | `physics`, `rules` |
 | `src/ui` | React app, rendering, input | all |
@@ -40,6 +40,8 @@ interface Shot {            // everything a player controls
 interface ShotResult {
   events: ShotEvent[];      // time-ordered: contacts, cushions, pots, transitions, stop
   finalBalls: Ball[];
+  duration: number;         // until every ball is at rest
+  paths: Segment[][];       // each ball's movement, as closed-form pieces
   positionAt(t: number): Ball[];   // exact, for animation
 }
 ```
@@ -109,7 +111,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
   The cue stays level, so the spin axis stays square to the cue while squirt turns the path; follow or screw with side therefore bends the path slightly.
   Squirt turns the ball away from the side applied: tan α = (5/2)·s·√(1−s²) / (1 + m/mₑ + (5/2)(1−s²)), with s = a/R and mₑ the effective tip-end mass.
 - **PHY-12 Miscue.** A tip offset beyond the limit gives a weak, misdirected strike. The UI cannot select one, but execution noise can produce one. ⚠ No standard model exists, so ours is: the tip grips only as far out as the limit, so speed and spin are those of a strike at the limit in the same clock direction, times the retained fraction; and the ball is thrown away from the tip's side by the sideways part of asin(offset/R) − asin(limit). The Physics Lab may select one deliberately.
-- **PHY-13 Ball–ball.** Inelastic normal impulse plus Coulomb friction, handling both slip and no-slip, for unequal balls. Must reproduce cut-induced and spin-induced throw.
+- **PHY-13 Ball–ball.** Inelastic normal impulse plus Coulomb friction, handling both slip and no-slip, for unequal balls. Must reproduce cut-induced and spin-induced throw. The line of centres is treated as level and the bed absorbs any vertical motion (PHY-1); the real slope between our unequal balls is 1.9°. Compared with pooltool's sloping impact, this changes velocities by under 0.6% and spin by under 2.5% of the incoming speed.
 - **PHY-14 Ball–cushion.** The Mathavan 2010 impulse model, with contact above ball centre and friction at both cushion and cloth. Side spin must change the rebound angle. If it is too slow, precompute a lookup table verified against the full model.
 - **PHY-15 Pockets.** Jaws are arcs that balls bounce off, so balls can rattle out. A ball is potted when its centre crosses the pocket's drop edge.
 
@@ -117,7 +119,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 
 - **PHY-16** Event-driven: compute the exact time of the next event, advance every ball to it, resolve it, repeat. Ball–ball times are roots of a quartic. No fixed time step, so balls cannot tunnel through each other.
 - **PHY-17** Same inputs give bit-identical results within one JavaScript engine.
-- **PHY-18** The simulation always ends: guard against event storms and fail loudly if the event cap is reached.
+- **PHY-18** The simulation always ends: guard against event storms and fail loudly if the event cap is reached. A ball pushing steadily on another becomes a series of impacts, which without a limit would come ever faster and never end. So balls always part at 1 mm/s or more, and any speed this adds is paid for out of their spin, so energy never increases.
 
 ### 3.7 Accuracy acceptance
 
@@ -129,6 +131,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 | Rolling distance | v²/(2μr·g) |
 | Dead-straight stun, default balls | Cue ball rebounds at 6.9% of its speed. With equal balls it instead creeps **forward** at 2.5% |
 | Frictionless elastic equal balls, cut stun shot | Balls separate at 90°. It must **not** be 90° with the real, unequal balls |
+| Half-ball hit, cue ball rolling | Cue ball turns 30–35° with equal balls (the usual rule of thumb), but about 38–40° with our lighter cue ball |
 | Conservation | Momentum conserved in ball–ball impacts; energy never increases |
 | Symmetry | Mirroring a shot mirrors the result |
 | No overlap | No two balls overlap beyond 1 nm at any event |

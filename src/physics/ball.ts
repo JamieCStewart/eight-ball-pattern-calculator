@@ -22,6 +22,9 @@ export interface Ball {
   readonly motion: Motion;
 }
 
+/** Id of the cue ball, by which `simulate` knows what to strike. */
+export const CUE_BALL = 'cue';
+
 export function ballAtRest(
   id: string,
   spec: { readonly radius: number; readonly mass: number },

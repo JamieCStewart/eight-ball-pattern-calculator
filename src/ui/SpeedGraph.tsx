@@ -35,12 +35,16 @@ interface SpeedGraphProps {
 export function SpeedGraph({ shot, config, time, onSeek }: SpeedGraphProps) {
   const [wholeShot, setWholeShot] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
-  const startWindow = Math.min(shot.duration, Math.max(3 * shot.slideTime, 0.2));
+  const contactTime = shot.contact?.time;
+  const interest = Math.max(3 * shot.slideTime, 0.2, 2.5 * (contactTime ?? 0));
+  const startWindow = Math.min(shot.duration, interest);
+  const slidesInto = contactTime !== undefined && contactTime <= shot.slideTime;
   const end = wholeShot ? shot.duration : startWindow;
 
-  // Include the exact moment rolling starts, so the corner in the line is sharp.
+  // Include both sides of every change of motion, so corners and jumps in the line are sharp.
   const times = Array.from({ length: POINTS + 1 }, (_, i) => (end * i) / POINTS);
-  const samples = [...times, shot.slideTime]
+  const samples = [...times, ...shot.path.flatMap((s) => [s.start * (1 - 1e-9), s.start])]
+    .filter((t) => t <= end)
     .sort((a, b) => a - b)
     .map((t) => {
       const ball = ballAt(shot.path, t, config);
@@ -66,7 +70,7 @@ export function SpeedGraph({ shot, config, time, onSeek }: SpeedGraphProps) {
   return (
     <section className="panel" aria-labelledby="graph-title">
       <div className="panel-head">
-        <h2 id="graph-title">Speed over time</h2>
+        <h2 id="graph-title">Cue ball speed over time</h2>
         <div className="choice" role="group" aria-label="Time range">
           <button
             type="button"
@@ -141,7 +145,7 @@ export function SpeedGraph({ shot, config, time, onSeek }: SpeedGraphProps) {
         <text x={W - M.right} y={H - 4} textAnchor="end">
           seconds
         </text>
-        {shot.slideTime > 0 && (
+        {shot.slideTime > 0 && !slidesInto && (
           <g>
             <line
               className="transition"
@@ -152,6 +156,20 @@ export function SpeedGraph({ shot, config, time, onSeek }: SpeedGraphProps) {
             />
             <text x={x(shot.slideTime) + 5} y={M.top + 4}>
               starts rolling
+            </text>
+          </g>
+        )}
+        {contactTime !== undefined && (
+          <g>
+            <line
+              className="transition"
+              x1={x(contactTime)}
+              x2={x(contactTime)}
+              y1={M.top}
+              y2={H - M.bottom}
+            />
+            <text x={x(contactTime) + 5} y={M.top + 18}>
+              contact
             </text>
           </g>
         )}

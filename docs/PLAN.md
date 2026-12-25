@@ -8,7 +8,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 |---|---|---|
 | 0 | Project skeleton | Done |
 | 1 | One ball moving correctly | Done |
-| 2 | Ball–ball collisions | Not started |
+| 2 | Ball–ball collisions | Awaiting verification |
 | 3 | Cushions and pockets | Not started |
 | 4 | Full table, break, validation | Not started |
 | 5 | Rules | Not started |
@@ -33,7 +33,7 @@ Stages 1–4 share a **Physics Lab** page: set up balls, enter a shot, watch it,
 ## Stage 2: Ball–ball collisions
 - **Build:** PHY-7, 13, 16–18: event engine, quartic solver, collisions with throw, unequal balls.
 - **Automated:** stun rebound, 90° rule, conservation, symmetry and no-overlap rows; solver tested on grazing and near-miss cases; pooltool fixtures.
-- **You verify:** same straight shot three ways: stun stops nearly dead, follow runs through, screw comes back. Half-ball contact deflects a rolling cue ball by roughly 30–35°.
+- **You verify:** same straight shot three ways: stun stops nearly dead, follow runs through, screw comes back. Half-ball contact deflects a rolling cue ball by roughly 38–40°, or 30–35° with the Lab's "Equal balls" switch on (the usual rule of thumb is for equal balls).
 
 ## Stage 3: Cushions and pockets
 - **Build:** PHY-14, 15: cushion model, jaws, potting. Answers Q3.
