@@ -150,7 +150,7 @@ Source: **International Eightball Pool Rules v2b**, supplied and confirmed by th
 ### 4.1 Frame and break
 
 - **RUL-1** Seven reds, seven yellows, one eight-ball, one cue ball. Clear your group, **then** pot the eight-ball in a separate shot to win [3].
-- **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colours, from the apex back and each row from the breaker's left: R / Y R / R 8 Y / Y R Y R / R Y Y R Y. ⚠ The source's diagram was not included. The owner gave this order with one red too many (R Y R R 8 Y Y R R Y R R Y Y R Y); this is the reading that matches the usual pattern.
+- **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colours, from the apex back and each row from the breaker's left: R / Y R / R 8 Y / Y R Y R / R Y Y R Y. The source's diagram was not included; the owner confirmed this order.
 - **RUL-3** The lag [4a–d] is replaced by a random or chosen first breaker. Breaks then alternate.
 - **RUL-4** Break from anywhere in baulk; the cue ball's centre may be on but not beyond the break line [4e].
 - **RUL-5** A legal break scores ≥ 3 points: 1 per object ball potted (eight-ball included), 1 per unpotted object ball that wholly passes the line between the middle pockets [4f]. ⚠ Interpreted as passing at any time in the shot.
@@ -276,13 +276,12 @@ Definitions to compare then:
 
 | # | Question | Default until answered | Needed by |
 |---|---|---|---|
-| Q2 | Is the rack in RUL-2 what you meant? | As written there | Stage 4 check |
 | Q3 | Can you measure an Apollo II: narrowest pocket openings, jaw radius, and the height of the cushion's contact edge above the cloth? | §3.2 values: owner chose these for Stage 3 | When possible |
 | Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
 | Q6 | How good is the "natural player"? | Club | Stage 7 |
 | Q7 | What does "best shot" mean (§6.2)? | None: must be agreed | Stage 8 |
 
-**Settled:** rules v2b (was Q1); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
+**Settled:** rules v2b (was Q1); rack colours as in RUL-2 (was Q2); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
 
 ## 9. Sources
 
