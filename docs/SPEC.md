@@ -153,8 +153,8 @@ Source: **International Eightball Pool Rules v2b**, supplied and confirmed by th
 - **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colours, from the apex back and each row from the breaker's left: R / Y R / R 8 Y / Y R Y R / R Y Y R Y. The source's diagram was not included; the owner confirmed this order.
 - **RUL-3** The lag [4a–d] is replaced by a random or chosen first breaker. Breaks then alternate.
 - **RUL-4** Break from anywhere in baulk; the cue ball's centre may be on but not beyond the break line [4e].
-- **RUL-5** A legal break scores ≥ 3 points: 1 per object ball potted (eight-ball included), 1 per unpotted object ball that wholly passes the line between the middle pockets [4f]. ⚠ Interpreted as passing at any time in the shot.
-- **RUL-6** Illegal break: re-rack; the opponent chooses to break or hand it back [4g].
+- **RUL-5** A legal break scores ≥ 3 points: 1 per object ball potted (eight-ball included), 1 per unpotted object ball, black included, whose **centre** passes the line between the middle pockets [4f]. Passing at any time counts, wherever the ball stops. This is the owner's ruling; the source asks for the whole ball to pass.
+- **RUL-6** Illegal break: re-rack; the opponent chooses to break or hand it back [4g]. This applies whatever else happened on the break, in-off and a potted black included.
 - **RUL-7** The table is always open after the break; balls potted on it do not decide groups [4h, 6a(2)].
 - **RUL-8** Eight-ball potted on a legal break: re-spot it. If it was the only ball potted the turn passes, otherwise the breaker continues [4i].
 - **RUL-9** In-off on a legal break: loss of turn, and the opponent plays from baulk in any direction [4j(1)].
@@ -176,27 +176,27 @@ Source: **International Eightball Pool Rules v2b**, supplied and confirmed by th
 
 ### 4.3 Legal shots
 
-- **RUL-14** A ball is "on" if it belongs to the player's group; the eight-ball is "on" only once that group was cleared before the shot. On an open table both colours are "on" and the eight-ball is not.
+- **RUL-14** A ball is "on" if it belongs to the player's group; the eight-ball is "on" only once that group was cleared before the shot. On an open table both colours are "on" and the eight-ball is not. ⚠ If the table is still open when both colours have all gone, which the source does not cover, the eight-ball is "on" for both players.
 - **RUL-15** A legal shot first contacts a ball "on" and **then** either pots a ball or makes the cue ball or any object ball contact a cushion [6p].
-- **RUL-16** A ball already touching a cushion does not satisfy RUL-15 by touching that same cushion [6h].
-- **RUL-17** Hitting two balls simultaneously is legal if either is "on" [6q].
-- **RUL-18** Touching balls: play away from **all** of them at ≥ 90°. If one is "on", initial contact counts as made, but the rest of RUL-15 still applies [6o].
+- **RUL-16** A ball already touching a cushion does not satisfy RUL-15 by touching that same cushion [6h]. ⚠ We allow it once the ball has left that cushion after the first contact, so a cue ball played off a cushion may come back to it. A pocket's jaws count as cushion.
+- **RUL-17** Hitting two balls simultaneously is legal if either is "on" [6q]. ⚠ Balls count as hit together, or as touching (RUL-16, RUL-18), when the gap is 0.05 mm or less, too small to see.
+- **RUL-18** Touching balls: play away from **all** of them at ≥ 90°. If one is "on", initial contact counts as made, but the rest of RUL-15 still applies [6o]. The direction is that in which the cue ball sets off, squirt included. ⚠ On an open table, a player touching one group may instead play away and hit the other as their called group.
 - **RUL-19** Potting at least one of your own balls legally continues the visit, even if opponent's balls drop too [6b, 6c]. Potting only an opponent's ball is loss of turn, not a foul [6d].
 
 ### 4.4 Penalties
 
 - **RUL-20 Loss of turn:** the opponent plays from where the cue ball lies [6d].
-- **RUL-21 Standard foul:** the opponent gets **one** visit with the cue ball placed **anywhere** [6e]. Fouls the simulation can detect: in-off, no legal shot, failure to play away from a touching ball, playing from outside baulk when required, and time foul if the shot clock is on.
+- **RUL-21 Standard foul:** the opponent gets **one** visit with the cue ball placed **anywhere** [6e]. Fouls the simulation can detect: in-off, no legal shot, failure to play away from a touching ball, playing from outside baulk when required, and time foul if the shot clock is on. ⚠ On a legal break, playing from outside baulk is a standard foul, with a potted eight-ball re-spotted; on an illegal one RUL-6 applies instead.
 - **RUL-22 Loss of frame** [6f]: potting the eight-ball on a foul; or while any of your group remained at the start of the shot, including potting both together. Neither applies on the break. Potting it on an open table after the break is also loss of frame (owner's ruling; the source is not explicit).
 - **RUL-23** Potting the eight-ball legally wins, even if an opponent's ball drops on the same shot.
-- **RUL-24 Stalemate:** by mutual agreement; re-rack with the original breaker [6g].
-- **RUL-25 Shot clock:** optional, off by default; 45 s, with one 15 s extension per player per frame [6j].
+- **RUL-24 Stalemate:** by mutual agreement; re-rack with the original breaker [6g]. ⚠ That is whoever was first due to break the frame, even if RUL-6 changed who did.
+- **RUL-25 Shot clock:** optional, off by default; 45 s, with one 15 s extension per player per frame [6j]. ⚠ Running out of time before the break counts as an illegal break.
 
 ### 4.5 Not implemented
 
 Physical and conduct fouls that cannot happen on screen: push shots, double hits, jump shots, foot on floor, coaching, equipment, balls off the table, outside interference [parts of 6e, 6f, 6i, 6k, 6l]. "Deliberate" fouls [6f(1), 6f(5)] depend on intent, which software cannot judge; they score as standard fouls. The AI must never choose one on purpose. A player may concede.
 
-- **RUL-26** The judge is one pure function returning the outcome, next state and a plain-English reason citing the clause.
+- **RUL-26** The judge is one pure function returning the outcome, next state and a plain-English reason citing the clause. [RULINGS.md](RULINGS.md) is generated from it: a table of situations and rulings.
 
 ## 5. Web front end
 
@@ -277,11 +277,10 @@ Definitions to compare then:
 | # | Question | Default until answered | Needed by |
 |---|---|---|---|
 | Q3 | Can you measure an Apollo II: narrowest pocket openings, jaw radius, and the height of the cushion's contact edge above the cloth? | §3.2 values: owner chose these for Stage 3 | When possible |
-| Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
 | Q6 | How good is the "natural player"? | Club | Stage 7 |
 | Q7 | What does "best shot" mean (§6.2)? | None: must be agreed | Stage 8 |
 
-**Settled:** rules v2b (was Q1); rack colours as in RUL-2 (was Q2); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
+**Settled:** rules v2b (was Q1); rack colours as in RUL-2 (was Q2); a ball scores on the break once its centre passes the centre line (was Q4); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
 
 ## 9. Sources
 

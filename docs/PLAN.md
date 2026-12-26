@@ -11,7 +11,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 | 2 | Ball–ball collisions | Done |
 | 3 | Cushions and pockets | Done |
 | 4 | Full table, break, validation | Done |
-| 5 | Rules | Not started |
+| 5 | Rules | Awaiting verification |
 | 6 | Two-player game | Not started |
 | 7 | Human error model | Not started |
 | 8 | Shot evaluation | Not started |
@@ -50,7 +50,7 @@ Stages 1–4 share a **Physics Lab** page: set up balls, enter a shot, watch it,
 ## Stage 5: Rules
 - **Build:** SPEC §4 as a pure judge and state machine, no UI. Answers Q4.
 - **Automated:** at least one test per `RUL` ID; random legal play for 1,000 frames always reaches a valid end state.
-- **You verify:** read the generated scenario table (situation → ruling → clause) and flag anything you would referee differently.
+- **You verify:** read the generated scenario table, [RULINGS.md](RULINGS.md) (situation → ruling → clause), and flag anything you would referee differently.
 
 ## Stage 6: Two-player game
 Two parts, each checked separately.
