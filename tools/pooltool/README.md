@@ -12,6 +12,7 @@ python3.13 -m venv .venv
 .venv/bin/python tools/pooltool/single_ball.py
 .venv/bin/python tools/pooltool/ball_ball.py
 .venv/bin/python tools/pooltool/cushion.py
+.venv/bin/python tools/pooltool/full_table.py
 ```
 
 Regenerate a fixture only when its inputs change, never to make a failing test pass.

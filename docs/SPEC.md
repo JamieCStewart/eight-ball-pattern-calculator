@@ -73,6 +73,7 @@ Reference table: **Rasson Apollo II, 7 ft**.
 | Cushion nose height | 36 mm ⚠ | Retailers list "cushion height" 36 mm; assumed to mean the nose, not the top of the rail (Q3) |
 | Break line | 365.8 mm from the baulk cushion (⅕ length) | Rule 2 |
 | Eight-ball spot | On the centre line, 1371.6 mm from the baulk cushion | Rule 2: intersection of the centre-to-corner diagonals |
+| Gap between racked balls | 0.1 mm on average, random from 0 to 0.2 mm ⚠ | Our guess. Anything from 0.01 to 1 mm gives much the same breaks |
 
 - **PHY-6** All of these, and the coefficients below, live in one typed config object. No physical constants elsewhere.
 - **PHY-7** The cue ball is smaller and lighter than the object balls, and formulas must not assume equal balls. Seen from above, balls touch at a centre distance of `2√(R₁R₂)`, not `R₁+R₂`.
@@ -84,16 +85,16 @@ Reference table: **Rasson Apollo II, 7 ft**.
 | Cloth sliding friction μs | 0.20 | 0.15–0.4 (Dr Dave) |
 | Cloth rolling resistance μr | 0.010 | 0.005–0.015 (Dr Dave) |
 | Side-spin decay | 10.9 rad/s² | 5–15 rad/s² (Dr Dave) |
-| Ball–ball restitution | 0.95 | 0.92–0.98 (Dr Dave) |
+| Ball–ball restitution | 0.98 | 0.92–0.98 (Dr Dave). Tuned in Stage 4, was 0.95 |
 | Ball–ball friction | 0.00995 + 0.108·e^(−1.088·s), s = surface slip speed in m/s | Alciatore TP A-14, via pooltool |
 | Cushion restitution / friction | 0.98 / 0.14 | Mathavan et al. 2010; snooker, valid to about 2.5 m/s normal speed ⚠ |
 | Miscue limit | tip offset 0.5 R | Usual rule of thumb ⚠ |
 | Miscue speed retained | 0.35 | Invented ⚠, see PHY-12 |
 | Cue mass | 0.51 kg (18 oz) | Typical English cue ⚠ |
 | Tip-end mass mₑ | 5.67 g | pooltool's default for a pool cue ⚠; a slim English cue is probably lighter, so squirts less |
-| Full-power cue speed | 6 m/s | Gives a ball speed of about 10 m/s, a hard break ⚠ |
+| Full-power cue speed | 7 m/s | Gives a ball speed of about 11.7 m/s, a very hard break ⚠. Tuned in Stage 4, was 6 |
 
-Most published values are for American pool or snooker equipment. They are starting points, tuned in Stage 4 against how a real table behaves.
+Most published values are for American pool or snooker equipment. They are starting points. Stage 4 tuned the two marked above so that about half of full-power breaks pot a ball, which is the owner's judgement of a real table; it was 27% before. Such a break is played from a random spot on the break line, aimed slightly off the centre of the apex ball at random.
 
 ### 3.4 Motion
 
@@ -130,7 +131,7 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 |---|---|
 | Stun shot becoming a roll | Final speed 5/7 of initial; slide lasts 2v/(7μs·g) |
 | Rolling distance | v²/(2μr·g) |
-| Dead-straight stun, default balls | Cue ball rebounds at 6.9% of its speed. With equal balls it instead creeps **forward** at 2.5% |
+| Dead-straight stun, default balls | Cue ball rebounds at 8.6% of its speed. With equal balls it instead creeps **forward** at 1% |
 | Frictionless elastic equal balls, cut stun shot | Balls separate at 90°. It must **not** be 90° with the real, unequal balls |
 | Half-ball hit, cue ball rolling | Cue ball turns 30–35° with equal balls (the usual rule of thumb), but about 38–40° with our lighter cue ball |
 | Conservation | Momentum conserved in ball–ball impacts; energy never increases |
@@ -138,9 +139,9 @@ Every state has an exact closed-form trajectory, so the paths of follow and scre
 | No overlap | No two balls overlap beyond 1 nm at any event |
 | Independent reference | Agreement with [pooltool](https://github.com/ekiefl/pooltool) fixtures (see below) |
 
-  **pooltool** is an open-source Python engine (Apache-2.0) used only to generate fixture files offline; it is never a runtime dependency. Its full simulator requires all balls to have the same size and mass, so whole-shot fixtures use an equal-ball configuration and unequal-ball impacts are checked one collision at a time. Cushions are checked by single impacts and by one-ball shots round a table without pockets. Agreement is evidence of a correct implementation, not proof of realism.
+  **pooltool** is an open-source Python engine (Apache-2.0) used only to generate fixture files offline; it is never a runtime dependency. Its full simulator requires all balls to have the same size and mass, so whole-shot fixtures use an equal-ball configuration and unequal-ball impacts are checked one collision at a time. Cushions are checked by single impacts and by one-ball shots round a table without pockets. Twelve random shots with several balls on our full table, pockets included, must agree event for event. Three full breaks are compared over their first 45 collisions only: each collision magnifies the small error of our 30-step cushion impact (PHY-14), so the two engines later part. Agreement is evidence of a correct implementation, not proof of realism.
 
-- **PHY-20 Speed target:** median ordinary shot ≤ 2 ms on one core in Node. ⚠ Unproven until measured in Stage 4.
+- **PHY-20 Speed target:** median ordinary shot ≤ 2 ms on one core in Node. An ordinary shot is a cue speed of 0.5–2.5 m/s aimed at one of 1–15 object balls. Measured in Stage 4 at 0.3–0.4 ms on a 2.3 GHz Xeon; a full-power break takes about 4 ms. `npm run bench` repeats this.
 
 ## 4. Rules
 
@@ -149,7 +150,7 @@ Source: **International Eightball Pool Rules v2b**, supplied and confirmed by th
 ### 4.1 Frame and break
 
 - **RUL-1** Seven reds, seven yellows, one eight-ball, one cue ball. Clear your group, **then** pot the eight-ball in a separate shot to win [3].
-- **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colour arrangement ⚠: the source's diagram was not included.
+- **RUL-2** Rack: triangle with the eight-ball (centre of the third row) on its spot, apex towards baulk [5]. Colours, from the apex back and each row from the breaker's left: R / Y R / R 8 Y / Y R Y R / R Y Y R Y. The source's diagram was not included; the owner confirmed this order.
 - **RUL-3** The lag [4a–d] is replaced by a random or chosen first breaker. Breaks then alternate.
 - **RUL-4** Break from anywhere in baulk; the cue ball's centre may be on but not beyond the break line [4e].
 - **RUL-5** A legal break scores ≥ 3 points: 1 per object ball potted (eight-ball included), 1 per unpotted object ball that wholly passes the line between the middle pockets [4f]. ⚠ Interpreted as passing at any time in the shot.
@@ -261,7 +262,7 @@ Definitions to compare then:
 - **AI-9 Best shot** = highest expected value under noise, for whichever definition is agreed. The definition is a replaceable part of the evaluator. Report alongside it the pot %, foul %, uncertainty, and the shot a **perfect** player would choose.
 - **AI-10** If the leading candidates cannot be separated statistically, say so.
 - **AI-11** Also decides ball-in-hand placement, group calls, and whether to break after an illegal break.
-- **AI-12** Default thinking budget 5 s per shot, adjustable. ⚠ Depends on PHY-20.
+- **AI-12** Default thinking budget 5 s per shot, adjustable. At the speed in PHY-20 that is over 10,000 simulations on one core.
 - **AI-13** The AI plans with the noise *distribution* but never sees the actual draw used for its shot.
 
 ## 7. Quality
@@ -275,13 +276,12 @@ Definitions to compare then:
 
 | # | Question | Default until answered | Needed by |
 |---|---|---|---|
-| Q2 | Colour pattern of the rack? | Fixed pattern from standard English racking, shown to you in Stage 4 | Stage 4 |
 | Q3 | Can you measure an Apollo II: narrowest pocket openings, jaw radius, and the height of the cushion's contact edge above the cloth? | §3.2 values: owner chose these for Stage 3 | When possible |
 | Q4 | Break points: must a ball *finish* past the centre line, or just cross it? | Just cross it | Stage 5 |
 | Q6 | How good is the "natural player"? | Club | Stage 7 |
 | Q7 | What does "best shot" mean (§6.2)? | None: must be agreed | Stage 8 |
 
-**Settled:** rules v2b (was Q1); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
+**Settled:** rules v2b (was Q1); rack colours as in RUL-2 (was Q2); black on an open table loses the frame (was Q5); table is the Rasson Apollo II; app is a static web page.
 
 ## 9. Sources
 

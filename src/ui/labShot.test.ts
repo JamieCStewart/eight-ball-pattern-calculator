@@ -1,9 +1,13 @@
 import { expect, test } from 'vitest';
-import { speed } from '../physics/ball';
+import { ballAtRest, speed, type Vec2 } from '../physics/ball';
 import { DEFAULT_PHYSICS } from '../physics/config';
 import { ballAt } from '../physics/motion';
 import { ENDLESS } from '../physics/testing';
-import { overlaps, playLabShot, rollSpeed } from './labShot';
+import { breakPosition } from '../physics/rack';
+import { seeded } from '../physics/random';
+import { overlaps, playLabShot, rollSpeed, tally } from './labShot';
+
+const objectAt = (position: Vec2) => ballAtRest('object', DEFAULT_PHYSICS.objectBall, position);
 
 test('Lab readings match the physics of a stun shot', () => {
   const lab = playLabShot(
@@ -26,18 +30,16 @@ test('Lab readings match the physics of a stun shot', () => {
 });
 
 const straight = (follow: number) =>
-  playLabShot(
-    ENDLESS,
-    { x: 0.6, y: 0.4572 },
-    { direction: 0, power: 1.8, side: 0, follow },
-    { x: 0.9, y: 0.4572 },
-  );
+  playLabShot(ENDLESS, { x: 0.6, y: 0.4572 }, { direction: 0, power: 1.8, side: 0, follow }, [
+    objectAt({ x: 0.9, y: 0.4572 }),
+  ]);
 /** How far the cue ball ends beyond the point where it hit the object ball. */
 const beyond = (lab: ReturnType<typeof playLabShot>) =>
   lab.final.position.x - (lab.contact?.at.x ?? NaN);
 
 test('PHY-13: the same straight shot stops nearly dead, runs through or comes back', () => {
-  expect(Math.abs(beyond(straight(-0.06)))).toBeLessThan(0.15);
+  // Our lighter cue ball rebounds at 8.6% of its speed, then rolls back about 17 cm.
+  expect(Math.abs(beyond(straight(-0.06)))).toBeLessThan(0.2);
   expect(beyond(straight(0.4))).toBeGreaterThan(1);
   expect(beyond(straight(-0.45))).toBeLessThan(-1);
 });
@@ -46,7 +48,7 @@ test('Lab contact readings describe a half-ball hit', () => {
   const { objectBall } = DEFAULT_PHYSICS;
   const rolling = { direction: 0, power: 1.8, side: 0, follow: 0.4 };
   const start = { x: 0.6, y: 0.4572 - objectBall.radius };
-  const object = { x: 0.9, y: 0.4572 };
+  const object = [objectAt({ x: 0.9, y: 0.4572 })];
   const degrees = 180 / Math.PI;
   const real = playLabShot(ENDLESS, start, rolling, object).contact;
   expect((real?.cut ?? 0) * degrees).toBeCloseTo(31.1, 1);
@@ -60,8 +62,8 @@ test('Lab contact readings describe a half-ball hit', () => {
 });
 
 test('The Lab knows when the balls would be placed on top of each other', () => {
-  expect(overlaps(DEFAULT_PHYSICS, { x: 0, y: 0 }, { x: 0.04, y: 0 })).toBe(true);
-  expect(overlaps(DEFAULT_PHYSICS, { x: 0, y: 0 }, { x: 0.05, y: 0 })).toBe(false);
+  expect(overlaps(DEFAULT_PHYSICS, { x: 0, y: 0 }, objectAt({ x: 0.04, y: 0 }))).toBe(true);
+  expect(overlaps(DEFAULT_PHYSICS, { x: 0, y: 0 }, objectAt({ x: 0.05, y: 0 }))).toBe(false);
 });
 
 test('PHY-14: Lab cushion readings show side opening and closing the rebound', () => {
@@ -87,4 +89,19 @@ test('PHY-14: Lab cushion readings show side opening and closing the rebound', (
   expect(left).toBeLessThan((none ?? NaN) - 5 * degree);
   // The same shot aimed the other way along the cushion reads the same.
   expect(play(110, -0.45)?.angleOut).toBeCloseTo(right ?? NaN, 9);
+});
+
+test('Lab readings of a break: the contact is with the apex ball, and the tally adds up', () => {
+  const start = { x: 0.36, y: 0.4572 };
+  const [, ...objects] = breakPosition(DEFAULT_PHYSICS, start, seeded(1));
+  const shot = { direction: 0, power: 6, side: 0, follow: 0 };
+  const lab = playLabShot(DEFAULT_PHYSICS, start, shot, objects);
+  expect(lab.traces).toHaveLength(16);
+  const contact = lab.result.events.find((e) => e.type === 'contact');
+  expect(contact?.balls).toContain('red-1');
+  expect(lab.contact?.objectAfter.id).toBe('red-1');
+  const { potted, reachedCushion } = tally(lab.result);
+  const down = lab.result.finalBalls.filter((b) => b.motion === 'potted' && b.id !== 'cue');
+  expect(potted.toSorted()).toEqual(down.map((b) => b.id).toSorted());
+  expect(reachedCushion).toBeGreaterThan(3);
 });

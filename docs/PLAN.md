@@ -10,7 +10,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 | 1 | One ball moving correctly | Done |
 | 2 | Ball–ball collisions | Done |
 | 3 | Cushions and pockets | Done |
-| 4 | Full table, break, validation | Not started |
+| 4 | Full table, break, validation | Done |
 | 5 | Rules | Not started |
 | 6 | Two-player game | Not started |
 | 7 | Human error model | Not started |
