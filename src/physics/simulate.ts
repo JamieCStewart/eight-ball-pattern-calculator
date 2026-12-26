@@ -22,6 +22,8 @@ export type ShotEvent =
       readonly ball: string;
       /** The straight cushion, or a curved jaw of a pocket. */
       readonly part: 'nose' | 'jaw';
+      /** Unit vector from the cushion towards the ball, seen from above. */
+      readonly normal: Vec2;
     }
   | {
       readonly type: 'pot';
@@ -117,12 +119,12 @@ function nextEdge(
   return { time: edge ? time : Infinity, edge };
 }
 
-function meetEdge(ball: Ball, edge: Edge, config: PhysicsConfig): Ball {
-  if (edge.type === 'drop') return potted(ball);
-  if (edge.type === 'nose') return bounce(ball, edge.into, config);
-  const [dx, dy] = [edge.centre.x - ball.position.x, edge.centre.y - ball.position.y];
+/** Unit vector from a ball into the cushion or jaw it has met. */
+function intoCushion({ position: p }: Ball, edge: Exclude<Edge, { type: 'drop' }>): Vec2 {
+  if (edge.type === 'nose') return edge.into;
+  const [dx, dy] = [edge.centre.x - p.x, edge.centre.y - p.y];
   const distance = Math.hypot(dx, dy);
-  return bounce(ball, { x: dx / distance, y: dy / distance }, config);
+  return { x: dx / distance, y: dy / distance };
 }
 
 interface Track {
@@ -258,12 +260,18 @@ export function run(
     } else if (mover && edge) {
       const track = mover;
       const before = current(track);
-      const after = meetEdge(before, edge, config);
-      const { id } = after;
+      const { id } = before;
+      let after: Ball;
       if (edge.type === 'drop') {
+        after = potted(before);
         events.push({ type: 'pot', time: now, ball: id, pocket: edge.pocket });
-      } else if (after !== before) {
-        events.push({ type: 'cushion', time: now, ball: id, part: edge.type });
+      } else {
+        const into = intoCushion(before, edge);
+        after = bounce(before, into, config);
+        if (after !== before) {
+          const normal = { x: -into.x, y: -into.y };
+          events.push({ type: 'cushion', time: now, ball: id, part: edge.type, normal });
+        }
       }
       change(track, after);
       predict((t) => t === track);
