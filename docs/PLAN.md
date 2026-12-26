@@ -11,7 +11,7 @@ To start one, type `/stage` (next unfinished) or `/stage 3`, ideally in a fresh 
 | 2 | Ball–ball collisions | Done |
 | 3 | Cushions and pockets | Done |
 | 4 | Full table, break, validation | Done |
-| 5 | Rules | Awaiting verification |
+| 5 | Rules | Done |
 | 6 | Two-player game | Not started |
 | 7 | Human error model | Not started |
 | 8 | Shot evaluation | Not started |
